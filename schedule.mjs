@@ -6,18 +6,14 @@ const hour = 60 * minute;
 const day = 24 * hour;
 const prayers = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const methods = { muftiyat: 'ISNA', isna: 'ISNA', mwl: 'MWL', karachi: 'Karachi' };
-const defaultProfile = {
-  name: 'Ekibastuz', latitude: 51.729778, longitude: 75.326583,
-  timeZone: 'Asia/Almaty', method: 'muftiyat', asr: 'hanafi',
-};
-
 function profileFrom(json) {
   const input = JSON.parse(json);
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('The profile must be a JSON object.');
   }
 
-  const { name, latitude, longitude, timeZone, method, asr } = { ...defaultProfile, ...input };
+  const { name, latitude, longitude, timeZone, method = 'mwl',
+    asr = method === 'muftiyat' ? 'hanafi' : 'standard' } = input;
   if (typeof name !== 'string' || !name.trim() || name.length > 64 ||
       !Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
       !Number.isFinite(longitude) || Math.abs(longitude) > 180 ||

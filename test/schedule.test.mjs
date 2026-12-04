@@ -8,13 +8,14 @@ const script = fileURLToPath(new URL('../schedule.mjs', import.meta.url));
 function scheduleAt(now, profile = {}) {
   return JSON.parse(execFileSync(process.execPath, [script, JSON.stringify(profile), now], {
     env: { ...process.env, TZ: 'America/Los_Angeles' },
-    encoding: 'utf8',
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
   }));
 }
 
 test('calculates the published Almaty timetable using the city date', () => {
   const schedule = scheduleAt('2026-12-04T04:00:00+05:00', {
     name: 'Almaty', latitude: 43.238293, longitude: 76.945465,
+    timeZone: 'Asia/Almaty', method: 'muftiyat',
   });
   const today = schedule.days[1];
 
@@ -31,8 +32,11 @@ test('calculates the published Almaty timetable using the city date', () => {
   assert.equal(today.entries[0].at, Date.parse('2026-12-04T05:42:00+05:00'));
 });
 
-test('starts with the published Ekibastuz timetable', () => {
-  const schedule = scheduleAt('2026-12-04T04:00:00+05:00');
+test('calculates the published Ekibastuz timetable for its saved profile', () => {
+  const schedule = scheduleAt('2026-12-04T04:00:00+05:00', {
+    name: 'Ekibastuz', latitude: 51.729778, longitude: 75.326583,
+    timeZone: 'Asia/Almaty', method: 'muftiyat', asr: 'hanafi',
+  });
 
   assert.equal(schedule.profile.name, 'Ekibastuz');
   assert.deepEqual(schedule.days[1].entries.map(entry => entry.time),
@@ -54,4 +58,15 @@ test('rejects non-string calculation methods', () => {
   assert.throws(() => execFileSync(process.execPath, [script, '{"method":["muftiyat"]}'], {
     stdio: 'pipe',
   }), { status: 1 });
+});
+
+test('requires a location instead of calculating for a default city', () => {
+  assert.throws(() => scheduleAt('2026-12-04T04:00:00+05:00'), { status: 1 });
+});
+
+test('changing the saved Asr convention changes its displayed start time', () => {
+  const city = { name: 'London', latitude: 51.5072, longitude: -0.1276, timeZone: 'Europe/London' };
+  const now = '2026-12-04T12:00:00Z';
+  const asr = schedule => schedule.days[1].entries.find(entry => entry.id === 'asr');
+  assert.ok(asr(scheduleAt(now, { ...city, asr: 'hanafi' })).at > asr(scheduleAt(now, city)).at);
 });

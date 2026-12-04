@@ -1,38 +1,33 @@
 # OmaSajda
 
-Islamic prayer times for the Omarchy bar. Click the crescent to see the next prayer, its countdown, and today's or tomorrow's timetable. OmaSajda is free and calculates times on your computer.
+Islamic prayer times for the Omarchy bar. Click the crescent to see the next prayer, its countdown, and today's or tomorrow's timetable. The timetable is calculated offline.
 
-![OmaSajda showing the Ekibastuz timetable in its Omarchy popover](preview.png)
+![OmaSajda showing a timetable in its Omarchy popover](preview.png)
 
 ## Install
 
-Run `node --version` before enabling the widget. OmaSajda needs Node.js 18 or later on the shell's PATH. The first run may set up Node on Omarchy.
-
-Use Omarchy's plugin installer, then place OmaSajda after Weather.
+OmaSajda needs Node.js 18 or later and curl for city search or automatic location. Run `node --version` first to let Omarchy set up Node if needed.
 
 ```sh
-omarchy plugin add https://github.com/alimkhann/omasajda.git
-omarchy plugin enable io.github.alimkhann.omasajda --after omarchy.weather
+omarchy plugin add https://github.com/alimkhann/omasajda.git --enable
 ```
 
-If your bar has no Weather widget, run `omarchy plugin enable io.github.alimkhann.omasajda`.
+Click the crescent and choose your city. Use Left and Right to switch days, Down then Enter to open Settings, Tab to move between controls in Settings, and Esc to go back or close the popover. Sunrise is shown in the timetable and the countdown tracks the five daily prayers.
 
-Verified with Omarchy 4.5 and Quickshell 0.3.2. The optional location lookup uses curl.
+## Location and calculation
 
-Use Left and Right to switch days, Tab or Shift+Tab to move to a neighboring panel, Down then Enter to toggle automatic location, and Esc to close. Sunrise appears in the timetable. The countdown tracks the five daily prayers.
+Search for a city or postal code in **Settings**. The search sends your query to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api), using its GeoNames location data. Once you choose a city, subsequent timetables use the saved coordinates and time zone offline.
 
-## Set your location
+You can select a calculation method and either Standard or Hanafi Asr for a saved city. New Kazakhstan locations use Muftiyat with Hanafi Asr. Elsewhere the starting settings are Muslim World League and Standard Asr. Settings also offers ISNA and Karachi. Local mosques can follow different conventions.
 
-The default is Ekibastuz, Kazakhstan with the Muftiyat calculation and Hanafi Asr. Turn on **Auto location** in the popover to let Omarchy estimate your location from your public IP. It checks [Omarchy's location service](https://geo.omarchy.org/) when enabled and once an hour while enabled. VPNs and internet providers can place you in another city. Turn it off to return to your saved city.
+Turn on **Auto location** to estimate your city from your IP using [Omarchy's location service](https://geo.omarchy.org/). It checks when enabled and once an hour while enabled. If you turn it off or a lookup fails, the widget can use your saved city.
 
-Set another saved city by supplying its name, coordinates, and IANA time zone. This command switches the saved city to Almaty.
+To set coordinates directly, pass a profile. This example saves Almaty.
 
 ```sh
 omarchy bar set io.github.alimkhann.omasajda profile \
-  '{"name":"Almaty","latitude":43.238293,"longitude":76.945465,"timeZone":"Asia/Almaty","method":"muftiyat","asr":"hanafi"}' --json
+  '{"name":"Almaty","latitude":43.238293,"longitude":76.945465,"timeZone":"Asia/Almaty","method":"muftiyat","asr":"hanafi","autoLocation":false}' --json
 ```
-
-Methods are `muftiyat`, `mwl` (Muslim World League), `isna`, and `karachi`. Set `asr` to `hanafi` or `standard`. The Muftiyat method uses Hanafi Asr. Auto location selects Muftiyat in Kazakhstan and Muslim World League elsewhere, with Hanafi Asr in both cases.
 
 ## Update or remove
 
@@ -43,8 +38,8 @@ omarchy plugin remove io.github.alimkhann.omasajda
 
 ## Calculation and license
 
-OmaSajda uses the same PrayTimes 2.3 library and regional minute adjustments as Muftiyat's web timetable. The Ekibastuz calculation was checked against every entry in the 2026 and 2027 published schedules. Local mosque timetables can use different conventions. [Muftiyat timetable](https://www.muftyat.kz/kk/namaz_times/) · [Muftiyat API](https://namaz.muftyat.kz/ru/namaz/api/)
+The Muftiyat method uses the same PrayTimes 2.3 library and regional adjustments as the Muftiyat web timetable. The Ekibastuz calculation was checked against all 4,380 entries in the 2026 and 2027 published schedules. [Muftiyat timetable](https://www.muftyat.kz/kk/namaz_times/) · [Muftiyat API](https://namaz.muftyat.kz/ru/namaz/api/)
 
-OmaSajda is [MIT licensed](LICENSE). The unmodified [PrayTimes.org](https://praytimes.org/) library by Hamid Zarrabi-Zadeh is included as source under [LGPL 3.0](vendor/COPYING.LESSER), with the companion [GPL 3.0 text](vendor/COPYING). It is read at runtime and can be replaced independently in the plugin directory. [Vendored source from Muftiyat](https://www.muftyat.kz/static/muftyat/scripts/prayTimes.js)
+OmaSajda is [MIT licensed](LICENSE). The unmodified [PrayTimes.org](https://praytimes.org/) library by Hamid Zarrabi-Zadeh is included as source under [LGPL 3.0](vendor/COPYING.LESSER), with the companion [GPL 3.0 text](vendor/COPYING). The source is loaded at runtime and can be replaced independently in the plugin directory. [Vendored source from Muftiyat](https://www.muftyat.kz/static/muftyat/scripts/prayTimes.js)
 
-Run `node --test` to check the timetable and next-prayer behavior.
+Run `node --test` to check the timetable, city results, and next-prayer behavior. Tested with Omarchy 4.5 and Quickshell 0.3.2.

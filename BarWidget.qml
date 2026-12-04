@@ -16,23 +16,30 @@ Ui.BarWidget {
   property string requestProfile: ""
   property bool failed: false
   property bool showTomorrow: false
+  property bool settingsOpen: false
+  property bool settingsFailed: false
   property bool popoutSwitchClosing: false
   readonly property bool opened: controller.open
-  readonly property string profileJson: JSON.stringify(Object.assign({}, root.setting("profile", {}), root.detectedProfile || {}))
-  readonly property bool autoLocation: root.setting("autoLocation", false) === true
+  readonly property var savedProfile: root.setting("profile", {})
+  readonly property bool autoLocation: typeof savedProfile.autoLocation === "boolean"
+    ? savedProfile.autoLocation : root.setting("autoLocation", false) === true
+  readonly property var activeProfile: autoLocation && detectedProfile ? detectedProfile : savedProfile
+  readonly property bool hasLocation: typeof activeProfile.name === "string" && activeProfile.name.trim() !== ""
+  readonly property string profileJson: JSON.stringify(activeProfile)
+  readonly property bool savingSettings: locationSetting.running
   property var detectedProfile: null
   property bool detectionFailed: false
   readonly property double now: clock.date.getTime()
   readonly property var view: Schedule.viewAt(timetable, now)
   readonly property var next: view.next
-  readonly property bool loading: process.running || (!timetable && !failed)
+  readonly property bool loading: hasLocation && (process.running || (!timetable && !failed))
   readonly property alias strings: translations
 
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
   function refresh() {
-    if (process.running) return
+    if (!hasLocation || process.running) return
     requestProfile = profileJson
     const url = Qt.resolvedUrl("schedule.mjs").toString()
     const script = decodeURIComponent(url.replace(/^(file|qs):\/\//, ""))
@@ -41,14 +48,17 @@ Ui.BarWidget {
     deadline.restart()
   }
 
-  function toggleLocationMode() {
+  function saveProfile(changes) {
     if (locationSetting.running) return
-    locationSetting.command = ["omarchy", "bar", "set", moduleName, "autoLocation", String(!autoLocation), "--json"]
+    settingsFailed = false
+    const profile = Object.assign({}, savedProfile, { autoLocation: autoLocation }, changes)
+    locationSetting.command = ["omarchy", "bar", "set", moduleName, "profile", JSON.stringify(profile), "--json"]
     locationSetting.running = true
   }
 
   function open() {
     showTomorrow = false
+    settingsOpen = !hasLocation && !autoLocation
     if (failed) refresh()
     controller.show()
   }
@@ -139,7 +149,7 @@ Ui.BarWidget {
   Process {
     id: locationSetting
     onExited: function(code) {
-      if (code !== 0) console.warn("OmaSajda: could not save automatic location")
+      root.settingsFailed = code !== 0
     }
   }
 
@@ -185,7 +195,7 @@ Ui.BarWidget {
     owner: root
     bar: root.bar
     open: root.opened
-    focusTarget: popup.loadedContent
+    focusTarget: popup.loadedContent ? popup.loadedContent.initialFocus : null
     contentWidth: popup.fittedContentWidth(Style.space(330))
     contentHeight: popup.fittedContentHeight(popup.loadedContentHeight)
 

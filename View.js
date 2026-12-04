@@ -18,28 +18,51 @@ function viewAt(schedule, now) {
   return result;
 }
 
-function networkProfile(text) {
-  if (!text || text.length > 4096) return null;
-  try {
-    const raw = JSON.parse(text);
-    if (!raw || typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 64 ||
-        !Number.isFinite(raw.latitude) || Math.abs(raw.latitude) > 90 ||
-        !Number.isFinite(raw.longitude) || Math.abs(raw.longitude) > 180 ||
-        typeof raw.timezone !== 'string' || !/^[A-Za-z0-9_+\/-]{1,64}$/.test(raw.timezone)) {
-      return null;
-    }
+function locationProfile(raw, countryCode) {
+  if (!raw || typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 64 ||
+      !Number.isFinite(raw.latitude) || Math.abs(raw.latitude) > 90 ||
+      !Number.isFinite(raw.longitude) || Math.abs(raw.longitude) > 180 ||
+      typeof raw.timezone !== 'string' || !/^[A-Za-z0-9_+\/-]{1,64}$/.test(raw.timezone)) {
+    return null;
+  }
 
-    return {
-      name: raw.name.trim(),
-      latitude: raw.latitude,
-      longitude: raw.longitude,
-      timeZone: raw.timezone,
-      method: raw.country === 'KZ' ? 'muftiyat' : 'mwl',
-      asr: 'hanafi',
-    };
+  return {
+    name: raw.name.trim(),
+    latitude: raw.latitude,
+    longitude: raw.longitude,
+    timeZone: raw.timezone,
+    method: countryCode === 'KZ' ? 'muftiyat' : 'mwl',
+    asr: countryCode === 'KZ' ? 'hanafi' : 'standard',
+  };
+}
+
+function parseResponse(text, maxSize) {
+  if (!text || text.length > maxSize) return null;
+  try {
+    return JSON.parse(text);
   } catch (error) {
     return null;
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { viewAt, networkProfile };
+function networkProfile(text) {
+  const raw = parseResponse(text, 4096);
+  return raw ? locationProfile(raw, raw.country) : null;
+}
+
+function cityResults(text) {
+  const raw = parseResponse(text, 24576);
+  if (!raw || raw.error || (raw.results !== undefined && !Array.isArray(raw.results))) return null;
+  const results = [];
+  for (const city of (raw.results || []).slice(0, 6)) {
+    const profile = locationProfile(city, city && city.country_code);
+    if (!profile) continue;
+    const region = [city.admin1, city.country]
+      .filter(part => typeof part === 'string' && part.trim() && part !== profile.name)
+      .map(part => part.trim().slice(0, 64));
+    results.push({ profile, label: [profile.name, ...new Set(region)].join(', ') });
+  }
+  return results;
+}
+
+if (typeof module !== 'undefined') module.exports = { viewAt, networkProfile, cityResults };

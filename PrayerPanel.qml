@@ -14,21 +14,25 @@ PanelKeyCatcher {
   readonly property var selectedDay: widget.showTomorrow ? widget.view.tomorrow : widget.view.today
   readonly property var profile: widget.timetable ? widget.timetable.profile : null
   readonly property var next: widget.next
-  property bool locationFocused: false
+  readonly property bool editing: widget.settingsOpen
+  readonly property Item initialFocus: editing && settingsLoader.item ? settingsLoader.item.initialFocus : root
+  property bool settingsFocused: false
   readonly property color ink: Commons.Color.popups.text
   readonly property color muted: Util.alpha(ink, 0.72)
   readonly property color accent: Style.selectedStateColor(ink, Commons.Color.accent)
 
-  implicitHeight: stack.implicitHeight
+  implicitHeight: editing ? (settingsLoader.item ? settingsLoader.item.implicitHeight : 0) : stack.implicitHeight
+  blocked: editing
+  onEditingChanged: Qt.callLater(function() { root.initialFocus.forceActiveFocus() })
   onCloseRequested: widget.close()
   onTabRequested: direction => widget.bar.switchPanelFrom(widget, direction)
-  onActiveFocusChanged: if (!activeFocus) locationFocused = false
+  onActiveFocusChanged: if (!activeFocus) settingsFocused = false
   onMoveRequested: (dx, dy) => {
-    locationFocused = dy > 0
+    settingsFocused = dy > 0
     if (dx !== 0 && widget.view.tomorrow) widget.showTomorrow = dx > 0
   }
   onActivateRequested: {
-    if (locationFocused) widget.toggleLocationMode()
+    if (settingsFocused || !widget.hasLocation) widget.settingsOpen = true
     else if (widget.failed) widget.refresh()
   }
 
@@ -47,8 +51,16 @@ PanelKeyCatcher {
     font.pixelSize: Style.font.body
   }
 
+  Loader {
+    id: settingsLoader
+    anchors.fill: parent
+    active: root.editing
+    sourceComponent: PrayerSettings { widget: root.widget }
+  }
+
   Flickable {
     anchors.fill: parent
+    visible: !root.editing
     contentWidth: width
     contentHeight: stack.implicitHeight
     boundsBehavior: Flickable.StopAtBounds
@@ -136,7 +148,7 @@ PanelKeyCatcher {
         PanelText {
           Layout.fillWidth: true
           wrapMode: Text.WordWrap
-          text: root.strings.t(root.widget.loading ? "loading" : "unavailable")
+          text: root.strings.t(root.widget.loading ? "loading" : root.widget.failed ? "unavailable" : "chooseCity")
         }
 
         PanelText {
@@ -257,18 +269,15 @@ PanelKeyCatcher {
         }
 
         Button {
-          text: root.strings.t("autoLocation")
-          tooltipText: root.strings.t("autoHelp")
+          text: root.strings.t("settings")
           fontSize: Style.font.bodySmall
           foreground: root.ink
           bordered: true
-          selected: root.widget.autoLocation
-          hasCursor: root.locationFocused
-          onClicked: root.widget.toggleLocationMode()
-          Accessible.role: Accessible.CheckBox
+          hasCursor: root.settingsFocused
+          onClicked: root.widget.settingsOpen = true
+          Accessible.role: Accessible.Button
           Accessible.name: text
-          Accessible.checked: selected
-          Accessible.onPressAction: root.widget.toggleLocationMode()
+          Accessible.onPressAction: root.widget.settingsOpen = true
         }
       }
 
@@ -280,7 +289,8 @@ PanelKeyCatcher {
         wrapMode: Text.WordWrap
         text: {
           if (root.widget.detectionFailed)
-            return root.strings.t(root.widget.detectedProfile ? "autoStale" : "autoFallback")
+            return root.strings.t(root.widget.detectedProfile ? "autoStale"
+              : root.widget.hasLocation ? "autoFallback" : "autoUnavailable")
           return root.strings.t(root.widget.detectedProfile ? "autoDetected" : "autoPending")
         }
       }

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { networkProfile, viewAt } from '../View.js';
+import { cityResults, networkProfile, viewAt } from '../View.js';
 
 const at = time => Date.parse(time);
 const today = at('2026-12-04T00:00+05:00');
@@ -48,4 +48,26 @@ test('accepts bounded network location data and rejects invalid profiles', () =>
   assert.equal(networkProfile(JSON.stringify({ ...payload, longitude: 181 })), null);
   assert.equal(networkProfile(' '.repeat(4097)), null);
   assert.equal(networkProfile('<html>Unavailable</html>'), null);
+});
+
+test('offers bounded geocoding results with region labels and local calculation defaults', () => {
+  const data = { results: [
+    { name: 'Ekibastuz', latitude: 51.72, longitude: 75.32, timezone: 'Asia/Almaty',
+      admin1: 'Pavlodar Region', country: 'Kazakhstan', country_code: 'KZ' },
+    { name: 'London', latitude: 51.50, longitude: -0.12, timezone: 'Europe/London',
+      admin1: 'England', country: 'United Kingdom', country_code: 'GB' },
+    { name: 'Missing timezone', latitude: 52, longitude: 71 },
+  ] };
+  const [ekibastuz, london] = cityResults(JSON.stringify(data));
+
+  assert.equal(ekibastuz.label, 'Ekibastuz, Pavlodar Region, Kazakhstan');
+  assert.equal(ekibastuz.profile.method, 'muftiyat');
+  assert.equal(ekibastuz.profile.asr, 'hanafi');
+  assert.equal(london.profile.method, 'mwl');
+  assert.equal(london.profile.asr, 'standard');
+  assert.equal(cityResults(JSON.stringify(data)).length, 2);
+  assert.deepEqual(cityResults('{}'), []);
+  assert.equal(cityResults('not JSON'), null);
+  assert.equal(cityResults(JSON.stringify({ results: {} })), null);
+  assert.equal(cityResults(' '.repeat(24577)), null);
 });
