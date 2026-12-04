@@ -21,6 +21,7 @@ FocusScope {
   property var results: []
   property string searchStatus: ""
   property string searchQuery: ""
+  property bool savingCity: false
 
   implicitHeight: layout.implicitHeight
   Keys.onEscapePressed: widget.settingsOpen = false
@@ -34,15 +35,31 @@ FocusScope {
     geocoder.command = ["curl", "-fsS", "--proto", "=https", "--max-time", "6",
       "--max-filesize", "24576", "--get", "--data-urlencode", "name=" + query,
       "--data", "count=6", "https://geocoding-api.open-meteo.com/v1/search"]
+    geocoder.awaitingExit = true
     geocoder.running = true
   }
 
   function saveCity(profile) {
+    if (widget.savingSettings) return
+    savingCity = true
     widget.saveProfile(Object.assign({}, profile, { autoLocation: false }))
-    cityInput.clear()
-    results = []
-    searchStatus = ""
-    done.forceActiveFocus()
+  }
+
+  Connections {
+    target: root.widget
+
+    function onSettingsSaved() {
+      if (!root.savingCity) return
+      root.savingCity = false
+      cityInput.clear()
+      root.results = []
+      root.searchStatus = ""
+      done.forceActiveFocus()
+    }
+
+    function onSettingsFailedChanged() {
+      if (root.widget.settingsFailed) root.savingCity = false
+    }
   }
 
   component Caption: Text {
@@ -55,8 +72,16 @@ FocusScope {
 
   Process {
     id: geocoder
+    property bool awaitingExit: false
+    onRunningChanged: {
+      if (!running && awaitingExit) {
+        awaitingExit = false
+        root.searchStatus = "searchFailed"
+      }
+    }
     stdout: StdioCollector { id: response }
     onExited: function(code) {
+      awaitingExit = false
       if (root.searchQuery !== cityInput.text.trim()) return
       const cities = code === 0 ? Schedule.cityResults(response.text) : null
       root.results = cities || []
@@ -200,6 +225,7 @@ FocusScope {
         Dropdown {
           Layout.preferredWidth: Style.space(115)
           Layout.minimumWidth: 0
+          enabled: root.method !== "muftiyat"
           label: root.strings.t("asrConvention")
           value: root.asr
           options: (root.method === "muftiyat" ? ["hanafi"] : ["standard", "hanafi"]).map(id => ({

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { cityResults, networkProfile, viewAt } from '../View.js';
+import { cityResults, networkProfile, savedCity, viewAt } from '../View.js';
 
 const at = time => Date.parse(time);
 const today = at('2026-12-04T00:00+05:00');
@@ -70,4 +70,15 @@ test('offers bounded geocoding results with region labels and local calculation 
   assert.equal(cityResults('not JSON'), null);
   assert.equal(cityResults(JSON.stringify({ results: {} })), null);
   assert.equal(cityResults(' '.repeat(24577)), null);
+});
+
+test('keeps legacy saved city defaults without selecting a city for a new install', () => {
+  assert.deepEqual(savedCity(null), {});
+  assert.deepEqual(savedCity({}), {});
+  assert.deepEqual(savedCity({ name: 'Almaty', latitude: 43.238293, longitude: 76.945465 }), {
+    name: 'Almaty', latitude: 43.238293, longitude: 76.945465,
+    timeZone: 'Asia/Almaty', method: 'muftiyat', asr: 'hanafi',
+  });
+  const recent = { name: 'London', autoLocation: false, timeZone: 'Europe/London' };
+  assert.equal(savedCity(recent), recent);
 });

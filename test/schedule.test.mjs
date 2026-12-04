@@ -70,3 +70,12 @@ test('changing the saved Asr convention changes its displayed start time', () =>
   const asr = schedule => schedule.days[1].entries.find(entry => entry.id === 'asr');
   assert.ok(asr(scheduleAt(now, { ...city, asr: 'hanafi' })).at > asr(scheduleAt(now, city)).at);
 });
+
+test('validates the profile time zone before settings can save it', () => {
+  const profile = { name: 'London', latitude: 51.5, longitude: -0.12, timeZone: 'Europe/London' };
+  const validate = data => execFileSync(process.execPath, [script, JSON.stringify(data), '--validate'], {
+    stdio: 'pipe',
+  });
+  assert.equal(validate(profile).length, 0);
+  assert.throws(() => validate({ ...profile, timeZone: 'Europe/Not_A_Zone' }), { status: 1 });
+});

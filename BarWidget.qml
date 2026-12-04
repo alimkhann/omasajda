@@ -18,15 +18,19 @@ Ui.BarWidget {
   property bool showTomorrow: false
   property bool settingsOpen: false
   property bool settingsFailed: false
+  property var pendingProfile: null
+  signal settingsSaved()
   property bool popoutSwitchClosing: false
   readonly property bool opened: controller.open
-  readonly property var savedProfile: root.setting("profile", {})
+  readonly property var savedProfile: Schedule.savedCity(root.setting("profile", {}))
   readonly property bool autoLocation: typeof savedProfile.autoLocation === "boolean"
     ? savedProfile.autoLocation : root.setting("autoLocation", false) === true
   readonly property var activeProfile: autoLocation && detectedProfile ? detectedProfile : savedProfile
   readonly property bool hasLocation: typeof activeProfile.name === "string" && activeProfile.name.trim() !== ""
   readonly property string profileJson: JSON.stringify(activeProfile)
-  readonly property bool savingSettings: locationSetting.running
+  readonly property bool savingSettings: pendingProfile !== null
+  readonly property string schedulePath: decodeURIComponent(Qt.resolvedUrl("schedule.mjs").toString()
+    .replace(/^(file|qs):\/\//, ""))
   property var detectedProfile: null
   property bool detectionFailed: false
   readonly property double now: clock.date.getTime()
@@ -41,19 +45,36 @@ Ui.BarWidget {
   function refresh() {
     if (!hasLocation || process.running) return
     requestProfile = profileJson
-    const url = Qt.resolvedUrl("schedule.mjs").toString()
-    const script = decodeURIComponent(url.replace(/^(file|qs):\/\//, ""))
-    process.command = ["node", script, requestProfile]
+    process.command = ["node", schedulePath, requestProfile]
     process.running = true
     deadline.restart()
   }
 
   function saveProfile(changes) {
-    if (locationSetting.running) return
+    if (savingSettings) return
     settingsFailed = false
-    const profile = Object.assign({}, savedProfile, { autoLocation: autoLocation }, changes)
-    locationSetting.command = ["omarchy", "bar", "set", moduleName, "profile", JSON.stringify(profile), "--json"]
+    pendingProfile = Object.assign({}, savedProfile, { autoLocation: autoLocation }, changes)
+    settingsDeadline.restart()
+    if (!pendingProfile.name) {
+      writeSettings()
+      return
+    }
+    profileValidation.command = ["node", schedulePath, JSON.stringify(pendingProfile), "--validate"]
+    profileValidation.running = true
+  }
+
+  function writeSettings() {
+    if (!pendingProfile) return
+    locationSetting.command = ["omarchy", "bar", "set", moduleName, "profile", JSON.stringify(pendingProfile), "--json"]
     locationSetting.running = true
+  }
+
+  function finishSettings(success) {
+    if (!pendingProfile) return
+    pendingProfile = null
+    settingsDeadline.stop()
+    settingsFailed = !success
+    if (success) settingsSaved()
   }
 
   function open() {
@@ -146,11 +167,27 @@ Ui.BarWidget {
     }
   }
 
+  Timer {
+    id: settingsDeadline
+    interval: 5000
+    onTriggered: {
+      root.finishSettings(false)
+      profileValidation.running = false
+      locationSetting.running = false
+    }
+  }
+
+  Process {
+    id: profileValidation
+    onExited: function(code) {
+      if (code === 0) root.writeSettings()
+      else root.finishSettings(false)
+    }
+  }
+
   Process {
     id: locationSetting
-    onExited: function(code) {
-      root.settingsFailed = code !== 0
-    }
+    onExited: code => root.finishSettings(code === 0)
   }
 
   Timer {

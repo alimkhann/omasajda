@@ -34,7 +34,7 @@
   "settings": "Settings",
   "done": "Done",
   "chooseCity": "Choose a city to see prayer times.",
-  "savedCity": "Saved city: %1",
+  "savedCity": "Saved city · %1",
   "searchPlaceholder": "City or postal code",
   "search": "Search",
   "searching": "Searching…",

@@ -18,6 +18,12 @@ function viewAt(schedule, now) {
   return result;
 }
 
+function savedCity(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  if (!raw.name || typeof raw.autoLocation === 'boolean') return raw;
+  return Object.assign({ timeZone: 'Asia/Almaty', method: 'muftiyat', asr: 'hanafi' }, raw);
+}
+
 function locationProfile(raw, countryCode) {
   if (!raw || typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 64 ||
       !Number.isFinite(raw.latitude) || Math.abs(raw.latitude) > 90 ||
@@ -65,4 +71,4 @@ function cityResults(text) {
   return results;
 }
 
-if (typeof module !== 'undefined') module.exports = { viewAt, networkProfile, cityResults };
+if (typeof module !== 'undefined') module.exports = { viewAt, networkProfile, cityResults, savedCity };

@@ -80,8 +80,12 @@ function createSchedule(profile, now) {
 
 try {
   const profile = profileFrom(process.argv[2] ?? '{}');
-  const now = process.argv[3] ? Date.parse(process.argv[3]) : Date.now();
-  process.stdout.write(JSON.stringify(createSchedule(profile, now)));
+  if (process.argv[3] === '--validate') {
+    new Intl.DateTimeFormat('en', { timeZone: profile.timeZone });
+  } else {
+    const now = process.argv[3] ? Date.parse(process.argv[3]) : Date.now();
+    process.stdout.write(JSON.stringify(createSchedule(profile, now)));
+  }
 } catch (error) {
   process.stderr.write(error.message + '\n');
   process.exitCode = 1;
