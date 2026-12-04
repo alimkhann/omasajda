@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.alimkhann.omasajda",
+  "name": "OmaSajda",
+  "version": "1.0.0",
+  "author": "OmaSajda contributors",
+  "description": "Offline prayer times in the Omarchy bar",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Prayer times",
+    "description": "Next prayer and daily timetable",
+    "category": "Info",
+    "allowMultiple": false
+  }
+}

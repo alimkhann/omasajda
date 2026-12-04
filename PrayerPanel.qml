@@ -1,0 +1,289 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Layouts
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+
+PanelKeyCatcher {
+  id: root
+
+  required property var widget
+  readonly property var strings: widget.strings
+  readonly property var selectedDay: widget.showTomorrow ? widget.view.tomorrow : widget.view.today
+  readonly property var profile: widget.timetable ? widget.timetable.profile : null
+  readonly property var next: widget.next
+  property bool locationFocused: false
+  readonly property color ink: Commons.Color.popups.text
+  readonly property color muted: Util.alpha(ink, 0.72)
+  readonly property color accent: Style.selectedStateColor(ink, Commons.Color.accent)
+
+  implicitHeight: stack.implicitHeight
+  onCloseRequested: widget.close()
+  onTabRequested: direction => widget.bar.switchPanelFrom(widget, direction)
+  onActiveFocusChanged: if (!activeFocus) locationFocused = false
+  onMoveRequested: (dx, dy) => {
+    locationFocused = dy > 0
+    if (dx !== 0 && widget.view.tomorrow) widget.showTomorrow = dx > 0
+  }
+  onActivateRequested: {
+    if (locationFocused) widget.toggleLocationMode()
+    else if (widget.failed) widget.refresh()
+  }
+
+  function countdown() {
+    const remaining = Math.ceil((next.entry.at - widget.now) / 60000)
+    const hours = Math.floor(remaining / 60)
+    return hours > 0
+      ? strings.t("inHours").arg(Commons.I18n.formatNumber(hours)).arg(Commons.I18n.formatNumber(remaining % 60))
+      : strings.t("inMinutes").arg(Commons.I18n.formatNumber(remaining))
+  }
+
+  component PanelText: Text {
+    textFormat: Text.PlainText
+    color: root.ink
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+  }
+
+  Flickable {
+    anchors.fill: parent
+    contentWidth: width
+    contentHeight: stack.implicitHeight
+    boundsBehavior: Flickable.StopAtBounds
+    interactive: contentHeight > height
+    clip: true
+
+    ColumnLayout {
+      id: stack
+      width: parent.width
+      spacing: Style.space(11)
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Style.space(12)
+
+        PanelText {
+          text: root.strings.t("title")
+          font.pixelSize: Style.font.heading
+          font.bold: true
+        }
+
+        PanelText {
+          visible: root.profile !== null
+          Layout.fillWidth: true
+          horizontalAlignment: Text.AlignRight
+          text: root.profile ? root.profile.name : ""
+          color: root.muted
+          elide: Text.ElideRight
+        }
+      }
+
+      Rectangle {
+        visible: root.next !== null
+        Layout.fillWidth: true
+        implicitHeight: hero.implicitHeight + Style.space(22)
+        radius: Style.cornerRadius
+        color: Util.alpha(root.accent, 0.11)
+
+        GridLayout {
+          id: hero
+          anchors.fill: parent
+          anchors.margins: Style.space(11)
+          columns: 2
+          rowSpacing: Style.space(5)
+          columnSpacing: Style.space(8)
+
+          PanelText {
+            Layout.fillWidth: true
+            text: root.strings.t(root.next && root.next.tomorrow ? "nextTomorrow" : "next")
+            font.pixelSize: Style.font.bodySmall
+            color: root.muted
+            elide: Text.ElideRight
+          }
+
+          PanelText {
+            Layout.alignment: Qt.AlignRight
+            text: root.next ? root.countdown() : ""
+            font.pixelSize: Style.font.bodySmall
+            font.bold: true
+            color: root.accent
+          }
+
+          PanelText {
+            Layout.fillWidth: true
+            text: root.next ? root.strings.t("prayer." + root.next.entry.id) : ""
+            elide: Text.ElideRight
+            font.pixelSize: Style.font.display
+            font.bold: true
+          }
+
+          PanelText {
+            Layout.alignment: Qt.AlignRight
+            text: root.next ? root.next.entry.time : ""
+            font.pixelSize: Style.font.display
+            font.bold: true
+          }
+        }
+      }
+
+      ColumnLayout {
+        visible: root.selectedDay === null
+        Layout.fillWidth: true
+        spacing: Style.space(5)
+
+        PanelText {
+          Layout.fillWidth: true
+          wrapMode: Text.WordWrap
+          text: root.strings.t(root.widget.loading ? "loading" : "unavailable")
+        }
+
+        PanelText {
+          visible: root.widget.failed && !root.widget.loading
+          Layout.fillWidth: true
+          wrapMode: Text.WordWrap
+          color: root.muted
+          text: root.strings.t("checkSettings")
+        }
+
+        Button {
+          visible: root.widget.failed && !root.widget.loading
+          text: root.strings.t("tryAgain")
+          foreground: root.ink
+          bordered: true
+          onClicked: root.widget.refresh()
+          Accessible.role: Accessible.Button
+          Accessible.name: text
+          Accessible.onPressAction: root.widget.refresh()
+        }
+      }
+
+      PanelText {
+        visible: root.selectedDay !== null && root.next === null
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        color: root.muted
+        text: root.strings.t("noNext")
+      }
+
+      RowLayout {
+        visible: root.selectedDay !== null
+        Layout.fillWidth: true
+        spacing: Style.space(8)
+
+        ButtonGroup {
+          focusable: false
+          foreground: root.ink
+          fontSize: Style.font.bodySmall
+          options: [
+            { value: "today", label: root.strings.t("today") },
+            { value: "tomorrow", label: root.strings.t("tomorrow") }
+          ]
+          value: root.widget.showTomorrow ? "tomorrow" : "today"
+          onChanged: value => root.widget.showTomorrow = value === "tomorrow"
+        }
+
+        PanelText {
+          Layout.fillWidth: true
+          horizontalAlignment: Text.AlignRight
+          color: root.muted
+          font.pixelSize: Style.font.bodySmall
+          text: root.selectedDay
+            ? new Date(root.selectedDay.date + "T12:00:00").toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), "ddd, d MMM")
+            : ""
+          elide: Text.ElideRight
+        }
+      }
+
+      ColumnLayout {
+        Layout.fillWidth: true
+        visible: root.selectedDay !== null
+        spacing: Style.space(2)
+
+        Repeater {
+          model: root.selectedDay ? root.selectedDay.entries : []
+
+          delegate: Rectangle {
+            id: prayerRow
+            required property var modelData
+            readonly property bool upcoming: !!root.next && modelData.at === root.next.entry.at &&
+              modelData.id === root.next.entry.id
+            Layout.fillWidth: true
+            implicitHeight: Math.max(Style.space(25), entry.implicitHeight + Style.space(6))
+            radius: Style.cornerRadius
+            color: upcoming ? Util.alpha(root.accent, 0.09) : "transparent"
+
+            RowLayout {
+              id: entry
+              anchors.fill: parent
+              anchors.leftMargin: Style.space(9)
+              anchors.rightMargin: Style.space(9)
+              spacing: Style.space(9)
+
+              PanelText {
+                Layout.fillWidth: true
+                text: root.strings.t("prayer." + prayerRow.modelData.id)
+                elide: Text.ElideRight
+                color: prayerRow.upcoming ? root.accent
+                  : prayerRow.modelData.id === "sunrise" ? root.muted : root.ink
+                font.bold: prayerRow.upcoming
+              }
+
+              PanelText {
+                text: prayerRow.modelData.time || root.strings.t("timeUnavailable")
+                color: prayerRow.upcoming ? root.accent
+                  : prayerRow.modelData.id === "sunrise" ? root.muted : root.ink
+                font.bold: prayerRow.upcoming
+              }
+            }
+          }
+        }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Style.space(8)
+
+        PanelText {
+          visible: root.profile !== null
+          Layout.fillWidth: true
+          font.pixelSize: Style.font.bodySmall
+          color: root.muted
+          text: root.profile ? root.strings.t("methodAndAsr")
+            .arg(root.strings.t("method." + root.profile.method))
+            .arg(root.strings.t("asr." + root.profile.asr)) : ""
+          elide: Text.ElideRight
+        }
+
+        Button {
+          text: root.strings.t("autoLocation")
+          tooltipText: root.strings.t("autoHelp")
+          fontSize: Style.font.bodySmall
+          foreground: root.ink
+          bordered: true
+          selected: root.widget.autoLocation
+          hasCursor: root.locationFocused
+          onClicked: root.widget.toggleLocationMode()
+          Accessible.role: Accessible.CheckBox
+          Accessible.name: text
+          Accessible.checked: selected
+          Accessible.onPressAction: root.widget.toggleLocationMode()
+        }
+      }
+
+      PanelText {
+        visible: root.widget.autoLocation
+        Layout.fillWidth: true
+        color: root.muted
+        font.pixelSize: Style.font.bodySmall
+        wrapMode: Text.WordWrap
+        text: {
+          if (root.widget.detectionFailed)
+            return root.strings.t(root.widget.detectedProfile ? "autoStale" : "autoFallback")
+          return root.strings.t(root.widget.detectedProfile ? "autoDetected" : "autoPending")
+        }
+      }
+    }
+  }
+}
