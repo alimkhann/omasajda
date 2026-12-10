@@ -18,6 +18,12 @@ FocusScope {
   readonly property color ink: Commons.Color.popups.text
   readonly property string method: saved.method || "mwl"
   readonly property string asr: saved.asr || (method === "muftiyat" ? "hanafi" : "standard")
+  readonly property string locationStatus: {
+    if (!widget.autoLocation) return ""
+    if (widget.detectionFailed)
+      return widget.detectedProfile ? "autoStale" : widget.hasLocation ? "autoFallback" : "autoUnavailable"
+    return widget.detectedProfile ? "autoDetected" : "autoPending"
+  }
   property var results: []
   property string searchStatus: ""
   property string searchQuery: ""
@@ -54,7 +60,7 @@ FocusScope {
       cityInput.clear()
       root.results = []
       root.searchStatus = ""
-      done.forceActiveFocus()
+      back.forceActiveFocus()
     }
 
     function onSettingsFailedChanged() {
@@ -68,6 +74,41 @@ FocusScope {
     font.pixelSize: Style.font.bodySmall
     color: Util.alpha(root.ink, 0.72)
     wrapMode: Text.WordWrap
+  }
+
+  component SectionHeading: RowLayout {
+    id: section
+
+    property string title
+    property alias detail: contextLabel.text
+
+    spacing: Style.space(8)
+
+    Caption {
+      text: section.title
+      color: root.ink
+      font.bold: true
+    }
+
+    Rectangle {
+      Layout.fillWidth: true
+      implicitHeight: Style.space(1)
+      color: Util.alpha(root.ink, 0.16)
+    }
+
+    Caption {
+      id: contextLabel
+      visible: text !== ""
+      Layout.maximumWidth: root.width * 0.55
+      maximumLineCount: 1
+      elide: Text.ElideRight
+    }
+  }
+
+  component IconControl: Button {
+    focusable: true
+    horizontalPadding: Style.space(5)
+    foreground: root.ink
   }
 
   Process {
@@ -100,10 +141,21 @@ FocusScope {
     ColumnLayout {
       id: layout
       width: parent.width
-      spacing: Style.space(11)
+      spacing: Style.space(12)
 
       RowLayout {
         Layout.fillWidth: true
+        spacing: Style.space(6)
+
+        IconControl {
+          id: back
+          iconText: root.widget.prayerIcon(Commons.I18n.rightToLeft ? "forward" : "back")
+          tooltipText: root.strings.t("backToTimetable")
+          onClicked: root.widget.settingsOpen = false
+          Accessible.role: Accessible.Button
+          Accessible.name: tooltipText
+          Accessible.onPressAction: clicked()
+        }
 
         Caption {
           Layout.fillWidth: true
@@ -112,94 +164,98 @@ FocusScope {
           font.bold: true
           font.pixelSize: Style.font.heading
         }
-
-        Button {
-          id: done
-          text: root.strings.t("done")
-          focusable: true
-          foreground: root.ink
-          onClicked: root.widget.settingsOpen = false
-        }
       }
 
-      Caption {
-        visible: !!root.saved.name
-        Layout.fillWidth: true
-        text: root.strings.t("savedCity").arg(root.saved.name || "")
-        maximumLineCount: 2
-        elide: Text.ElideRight
-      }
-
-      RowLayout {
+      ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.space(6)
 
-        TextField {
-          id: cityInput
+        SectionHeading {
           Layout.fillWidth: true
-          Layout.minimumWidth: 0
-          focus: true
-          foreground: root.ink
-          maximumLength: 64
-          placeholderText: root.strings.t("searchPlaceholder")
-          Accessible.name: placeholderText
-          onAccepted: root.search()
-          onTextEdited: {
-            root.results = []
-            root.searchStatus = ""
+          title: root.strings.t("locationHeading")
+          detail: root.widget.activeProfile.name || ""
+        }
+
+        RowLayout {
+          Layout.fillWidth: true
+          spacing: Style.space(5)
+
+          TextField {
+            id: cityInput
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            focus: true
+            foreground: root.ink
+            maximumLength: 64
+            placeholderText: root.strings.t("searchPlaceholder")
+            Accessible.name: placeholderText
+            onAccepted: root.search()
+            onTextEdited: {
+              root.results = []
+              root.searchStatus = ""
+            }
+          }
+
+          IconControl {
+            Layout.preferredHeight: cityInput.implicitHeight
+            iconText: root.widget.prayerIcon("search")
+            tooltipText: root.strings.t("search")
+            bordered: true
+            enabled: cityInput.text.trim().length >= 2 && !geocoder.running
+            opacity: enabled ? 1 : 0.55
+            onClicked: root.search()
+            Accessible.role: Accessible.Button
+            Accessible.name: tooltipText
+            Accessible.onPressAction: if (enabled) clicked()
+          }
+
+          IconControl {
+            Layout.preferredHeight: cityInput.implicitHeight
+            iconText: root.widget.prayerIcon("location")
+            tooltipText: root.strings.t("autoHelp")
+            bordered: true
+            selected: root.widget.autoLocation
+            enabled: !root.widget.savingSettings
+            onClicked: root.widget.saveProfile({ autoLocation: !selected })
+            Accessible.role: Accessible.CheckBox
+            Accessible.name: root.strings.t("autoLocation")
+            Accessible.description: tooltipText
+            Accessible.checked: selected
+            Accessible.onPressAction: if (enabled) clicked()
           }
         }
 
-        Button {
-          text: root.strings.t("search")
-          foreground: root.ink
-          bordered: true
-          focusable: true
-          enabled: cityInput.text.trim().length >= 2 && !geocoder.running
-          opacity: enabled ? 1 : 0.55
-          onClicked: root.search()
-        }
-      }
-
-      Caption {
-        Layout.fillWidth: true
-        visible: geocoder.running || root.results.length === 0
-        text: root.strings.t(geocoder.running ? "searching" : root.searchStatus || "searchProvider")
-      }
-
-      Repeater {
-        model: root.results
-
-        delegate: Button {
-          required property var modelData
+        Caption {
           Layout.fillWidth: true
-          Layout.minimumWidth: 0
-          text: modelData.label
-          foreground: root.ink
-          focusable: true
-          leftAlign: true
-          bordered: true
-          enabled: !root.widget.savingSettings
-          onClicked: root.saveCity(modelData.profile)
-          Accessible.role: Accessible.Button
-          Accessible.name: text
-          Accessible.onPressAction: root.saveCity(modelData.profile)
+          visible: geocoder.running || root.results.length === 0
+          text: root.strings.t(geocoder.running ? "searching"
+            : root.searchStatus || root.locationStatus || "searchProvider")
+        }
+
+        Repeater {
+          model: root.results
+
+          delegate: Button {
+            required property var modelData
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            text: modelData.label
+            foreground: root.ink
+            focusable: true
+            leftAlign: true
+            bordered: true
+            enabled: !root.widget.savingSettings
+            onClicked: root.saveCity(modelData.profile)
+            Accessible.role: Accessible.Button
+            Accessible.name: text
+            Accessible.onPressAction: if (enabled) clicked()
+          }
         }
       }
 
-      Toggle {
+      SectionHeading {
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        label: root.strings.t("autoLocation")
-        description: root.strings.t("autoHelp")
-        foreground: root.ink
-        checked: root.widget.autoLocation
-        enabled: !root.widget.savingSettings
-        onClicked: root.widget.saveProfile({ autoLocation: !checked })
-        Accessible.role: Accessible.CheckBox
-        Accessible.name: label
-        Accessible.checked: checked
-        Accessible.onPressAction: root.widget.saveProfile({ autoLocation: !checked })
+        title: root.strings.t("prayerHeading")
       }
 
       RowLayout {
@@ -242,24 +298,6 @@ FocusScope {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         enabled: !root.widget.savingSettings
-        label: root.strings.t("barDisplay")
-        value: root.widget.barDisplay
-        options: root.widget.displayModes.map(mode => ({
-          value: mode,
-          label: mode === "icons"
-            ? root.strings.t("displayIconOption").arg(root.widget.prayerIcon("maghrib"))
-            : root.strings.t("display." + mode)
-        }))
-        onChanged: selected => {
-          root.widget.saveSetting("display", selected)
-          value = Qt.binding(() => root.widget.barDisplay)
-        }
-      }
-
-      Dropdown {
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        enabled: !root.widget.savingSettings
         label: root.strings.t("extrasTradition")
         value: root.widget.tradition
         options: root.widget.traditions.map(tradition => ({
@@ -285,6 +323,63 @@ FocusScope {
         Accessible.name: label
         Accessible.checked: checked
         Accessible.onPressAction: root.widget.saveSetting("yearRoundTarawih", !checked)
+      }
+
+      SectionHeading {
+        Layout.fillWidth: true
+        title: root.strings.t("displayHeading")
+      }
+
+      Dropdown {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        enabled: !root.widget.savingSettings
+        label: root.strings.t("barDisplay")
+        value: root.widget.barDisplay
+        options: root.widget.displayModes.map(mode => ({
+          value: mode,
+          label: mode === "icons"
+            ? root.strings.t("displayIconOption").arg(root.widget.prayerIcon("maghrib"))
+            : root.strings.t("display." + mode)
+        }))
+        onChanged: selected => {
+          root.widget.saveSetting("display", selected)
+          value = Qt.binding(() => root.widget.barDisplay)
+        }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        enabled: !root.widget.savingSettings
+        spacing: Style.space(10)
+
+        Dropdown {
+          Layout.fillWidth: true
+          Layout.preferredWidth: Style.space(115)
+          Layout.minimumWidth: 0
+          label: root.strings.t("timeFormat")
+          value: root.widget.timeFormat
+          options: ["24h", "12h"].map(id => ({ value: id, label: root.strings.t("timeFormat." + id) }))
+          onChanged: selected => {
+            root.widget.saveSetting("timeFormat", selected)
+            value = Qt.binding(() => root.widget.timeFormat)
+          }
+        }
+
+        Dropdown {
+          Layout.fillWidth: true
+          Layout.preferredWidth: Style.space(180)
+          Layout.minimumWidth: 0
+          label: root.strings.t("dateFormat")
+          value: root.widget.dateFormat
+          options: ["short", "long", "iso", "locale", "hijri"].map(id => ({
+            value: id, label: root.strings.t("dateFormat." + id)
+          }))
+          onChanged: selected => {
+            root.widget.saveSetting("dateFormat", selected)
+            value = Qt.binding(() => root.widget.dateFormat)
+          }
+        }
       }
 
       Caption {
