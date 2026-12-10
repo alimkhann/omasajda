@@ -53,5 +53,11 @@
   "barIn": "in %1",
   "barCurrent": "%1 now",
   "barUpcoming": "%1 in %2",
-  "barCurrentAndUpcoming": "%1 now. Next: %2."
+  "barCurrentAndUpcoming": "%1 now. Next: %2.",
+  "prayerShort.fajr": "Fajr",
+  "prayerShort.dhuhr": "Dhr",
+  "prayerShort.asr": "Asr",
+  "prayerShort.maghrib": "Mgb",
+  "prayerShort.isha": "Isha",
+  "durationCompact": "%1h%2m"
 }

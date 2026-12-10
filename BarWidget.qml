@@ -38,6 +38,7 @@ Ui.BarWidget {
   readonly property var current: view.current
   readonly property var next: view.next
   readonly property string countdown: next ? formatDuration(next.entry.at - now) : ""
+  readonly property string compactCountdown: next ? formatDuration(next.entry.at - now, true) : ""
   readonly property bool loading: hasLocation && (process.running || (!timetable && !failed))
   readonly property alias strings: translations
 
@@ -48,13 +49,17 @@ Ui.BarWidget {
     return translations.t("prayer." + entry.id)
   }
 
-  function formatDuration(milliseconds) {
+  function shortPrayerName(entry) {
+    return translations.t("prayerShort." + entry.id)
+  }
+
+  function formatDuration(milliseconds, compact) {
     const minutes = Math.ceil(milliseconds / 60000)
     const hours = Math.floor(minutes / 60)
     const remainder = minutes % 60
     if (!hours) return translations.t("durationMinutes").arg(Commons.I18n.formatNumber(minutes))
     if (!remainder) return translations.t("durationHours").arg(Commons.I18n.formatNumber(hours))
-    return translations.t("durationHoursMinutes")
+    return translations.t(compact ? "durationCompact" : "durationHoursMinutes")
       .arg(Commons.I18n.formatNumber(hours)).arg(Commons.I18n.formatNumber(remainder))
   }
 
@@ -240,7 +245,7 @@ Ui.BarWidget {
     }
     labelVisible: false
     hasVisualContent: true
-    fixedWidth: root.vertical ? button.barSize : Math.max(Style.bar.iconSlot, label.implicitWidth + Style.space(12))
+    fixedWidth: root.vertical ? button.barSize : Math.max(Style.bar.iconSlot, label.implicitWidth + Style.space(10))
     fixedHeight: root.vertical ? Style.bar.iconSlot : button.barSize
     tooltipText: root.opened ? "" : statusText
     pressFeedbackButtons: Qt.LeftButton
@@ -260,22 +265,31 @@ Ui.BarWidget {
       id: label
       anchors.centerIn: parent
       scale: button.pressScale
-      spacing: Style.space(5)
+      spacing: Style.space(4)
       layoutDirection: Commons.I18n.rightToLeft ? Qt.RightToLeft : Qt.LeftToRight
 
       BarLabel { text: "☾" }
 
       BarLabel {
         visible: !root.vertical && !!(root.current || root.next)
-        text: root.current ? root.prayerName(root.current) : root.next ? root.prayerName(root.next.entry) : ""
+        text: root.current ? root.shortPrayerName(root.current) : root.next ? root.shortPrayerName(root.next.entry) : ""
         font.bold: root.current !== null
       }
 
       BarLabel {
+        visible: !root.vertical && root.current !== null && root.next !== null
+        text: Commons.I18n.rightToLeft ? "←" : "→"
+        color: Util.alpha(button.foreground, 0.78)
+      }
+
+      BarLabel {
+        visible: !root.vertical && root.current !== null && root.next !== null
+        text: root.next ? root.shortPrayerName(root.next.entry) : ""
+      }
+
+      BarLabel {
         visible: !root.vertical && root.next !== null
-        text: root.current
-          ? (Commons.I18n.rightToLeft ? "← " : "→ ") + root.countdown
-          : translations.t("barIn").arg(root.countdown)
+        text: root.current ? root.compactCountdown : translations.t("barIn").arg(root.compactCountdown)
         color: Util.alpha(button.foreground, 0.78)
       }
     }
