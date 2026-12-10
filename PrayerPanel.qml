@@ -319,7 +319,10 @@ PanelKeyCatcher {
                   focusable: visible
                   foreground: root.ink
                   selected: prayerRow.expanded
-                  onClicked: root.openTableDetail = prayerRow.expanded ? "" : prayerRow.modelData.id
+                  onClicked: {
+                    if (!prayerRow.expanded) extraPanel.selectedId = ""
+                    root.openTableDetail = prayerRow.expanded ? "" : prayerRow.modelData.id
+                  }
                   Accessible.role: Accessible.Button
                   Accessible.name: root.strings.t("extraDetails").arg(prayerRow.name)
                   Accessible.description: prayerRow.sunriseCaution
@@ -430,6 +433,7 @@ PanelKeyCatcher {
         Layout.fillWidth: true
         widget: root.widget
         day: root.selectedDay
+        onSelectedIdChanged: if (selectedId) root.openTableDetail = ""
         onExitRequested: root.forceActiveFocus()
       }
 

@@ -69,13 +69,13 @@ Ui.BarWidget {
     duha: 0xF0AE2,
     awwabin: 0xF05E2,
     tahajjud: 0xF1A4D,
-    witr: 0xF0CA1,
+    witr: 0xF09A4,
     tarawih: 0xF1827,
     maghribNafila: 0xF05E2,
     ghufayla: 0xF17D0,
     ishaNafila: 0xF04D2,
     layl: 0xF0979,
-    jafariWitr: 0xF0CA1,
+    jafariWitr: 0xF09A4,
     ramadanNafila: 0xF0AE3,
     imsak: 0xF0151,
     midnight: 0xF1456,
@@ -100,9 +100,9 @@ Ui.BarWidget {
     return prayerIcons[id] ? String.fromCodePoint(prayerIcons[id]) : ""
   }
 
-  function barPrayerLabel(entry) {
+  function barPrayerLabel(entry, narrow) {
     if (barDisplay === "icons") return prayerIcon(entry.id)
-    return translations.t((barDisplay === "short" ? "prayerShort." : "prayer.") + entry.id)
+    return translations.t((narrow || barDisplay === "short" ? "prayerShort." : "prayer.") + entry.id)
   }
 
   function extraTiming(item) {
@@ -368,10 +368,9 @@ Ui.BarWidget {
 
       BarLabel {
         visible: !button.caution && !!button.leadingPrayer
-        text: !button.leadingPrayer ? "" : root.vertical ? root.prayerIcon(button.leadingPrayer.id)
-          : root.barPrayerLabel(button.leadingPrayer)
+        text: button.leadingPrayer ? root.barPrayerLabel(button.leadingPrayer, root.vertical) : ""
         font.bold: !!root.current && !button.useIcons
-        font.pixelSize: button.useIcons || root.vertical ? Style.font.icon : button.fontSize
+        font.pixelSize: button.useIcons ? Style.font.icon : root.vertical ? Style.font.bodySmall : button.fontSize
       }
 
       BarLabel {
