@@ -51,7 +51,7 @@ const schoolGuides = {
     ishaNafila: jafariNafila,
     layl: jafariNight,
     jafariWitr: jafariNight,
-    ramadanNafila: 'https://al-islam.org/articles/basic-fasting-guidelines-sayyid-muhammad-rizvi',
+    ramadanNafila: 'https://academyofislam.com/wp-content/uploads/2017/05/fasting_rizvi.pdf#page=8',
     imsak: 'https://www.sistani.org/english/book/49/2408/',
     midnight: 'https://www.sistani.org/english/book/46/2033/',
   },

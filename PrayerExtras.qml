@@ -52,6 +52,7 @@ FocusScope {
         anchors.rightMargin: Style.space(4)
         anchors.topMargin: Style.space(4)
         spacing: Style.space(2)
+        uniformCellSizes: true
 
         Repeater {
           id: tabs
@@ -70,6 +71,7 @@ FocusScope {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             implicitHeight: Style.space(30)
+            padding: 0
             focusPolicy: Qt.TabFocus
             hoverEnabled: true
             KeyNavigation.left: index > 0 ? tabs.itemAt(index - 1) : null
