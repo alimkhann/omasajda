@@ -18,7 +18,7 @@ Ui.BarWidget {
   property bool showTomorrow: false
   property bool settingsOpen: false
   property bool settingsFailed: false
-  property var pendingProfile: null
+  property var pendingSetting: null
   signal settingsSaved()
   property bool popoutSwitchClosing: false
   readonly property bool opened: controller.open
@@ -28,7 +28,7 @@ Ui.BarWidget {
   readonly property var activeProfile: autoLocation && detectedProfile ? detectedProfile : savedProfile
   readonly property bool hasLocation: typeof activeProfile.name === "string" && activeProfile.name.trim() !== ""
   readonly property string profileJson: JSON.stringify(activeProfile)
-  readonly property bool savingSettings: pendingProfile !== null
+  readonly property bool savingSettings: pendingSetting !== null
   readonly property string schedulePath: decodeURIComponent(Qt.resolvedUrl("schedule.mjs").toString()
     .replace(/^(file|qs):\/\//, ""))
   property var detectedProfile: null
@@ -37,6 +37,20 @@ Ui.BarWidget {
   readonly property var view: Schedule.viewAt(timetable, now)
   readonly property var current: view.current
   readonly property var next: view.next
+  readonly property var barNext: view.barNext
+  readonly property var displayModes: ["full", "short", "icons"]
+  readonly property string barDisplay: {
+    const mode = root.setting("display", "short")
+    return displayModes.includes(mode) ? mode : "short"
+  }
+  readonly property var prayerIcons: ({
+    fajr: 0xF059C,
+    sunrise: 0xF059B,
+    dhuhr: 0xF0599,
+    asr: 0xF1A78,
+    maghrib: 0xF059D,
+    isha: 0xF0594
+  })
   readonly property string countdown: next ? formatDuration(next.entry.at - now) : ""
   readonly property string compactCountdown: next ? formatDuration(next.entry.at - now, true) : ""
   readonly property bool loading: hasLocation && (process.running || (!timetable && !failed))
@@ -49,8 +63,13 @@ Ui.BarWidget {
     return translations.t("prayer." + entry.id)
   }
 
-  function shortPrayerName(entry) {
-    return translations.t("prayerShort." + entry.id)
+  function prayerIcon(id) {
+    return prayerIcons[id] ? String.fromCodePoint(prayerIcons[id]) : ""
+  }
+
+  function barPrayerLabel(entry) {
+    if (barDisplay === "icons") return prayerIcon(entry.id)
+    return translations.t((barDisplay === "short" ? "prayerShort." : "prayer.") + entry.id)
   }
 
   function formatDuration(milliseconds, compact) {
@@ -72,27 +91,31 @@ Ui.BarWidget {
   }
 
   function saveProfile(changes) {
+    saveSetting("profile", Object.assign({}, savedProfile, { autoLocation: autoLocation }, changes))
+  }
+
+  function saveSetting(key, value) {
     if (savingSettings) return
     settingsFailed = false
-    pendingProfile = Object.assign({}, savedProfile, { autoLocation: autoLocation }, changes)
+    pendingSetting = { key: key, value: JSON.stringify(value) }
     settingsDeadline.restart()
-    if (!pendingProfile.name) {
+    if (key === "profile" && value.name) {
+      profileValidation.command = ["node", schedulePath, pendingSetting.value, "--validate"]
+      profileValidation.running = true
+    } else {
       writeSettings()
-      return
     }
-    profileValidation.command = ["node", schedulePath, JSON.stringify(pendingProfile), "--validate"]
-    profileValidation.running = true
   }
 
   function writeSettings() {
-    if (!pendingProfile) return
-    locationSetting.command = ["omarchy", "bar", "set", moduleName, "profile", JSON.stringify(pendingProfile), "--json"]
-    locationSetting.running = true
+    if (!pendingSetting) return
+    settingWrite.command = ["omarchy", "bar", "set", moduleName, pendingSetting.key, pendingSetting.value, "--json"]
+    settingWrite.running = true
   }
 
   function finishSettings(success) {
-    if (!pendingProfile) return
-    pendingProfile = null
+    if (!pendingSetting) return
+    pendingSetting = null
     settingsDeadline.stop()
     settingsFailed = !success
     if (success) settingsSaved()
@@ -194,7 +217,7 @@ Ui.BarWidget {
     onTriggered: {
       root.finishSettings(false)
       profileValidation.running = false
-      locationSetting.running = false
+      settingWrite.running = false
     }
   }
 
@@ -207,7 +230,7 @@ Ui.BarWidget {
   }
 
   Process {
-    id: locationSetting
+    id: settingWrite
     onExited: code => root.finishSettings(code === 0)
   }
 
@@ -236,6 +259,9 @@ Ui.BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
+    readonly property bool useIcons: root.barDisplay === "icons"
+    readonly property var leadingPrayer: root.current || root.barNext
+    readonly property bool showFollowingPrayer: !root.vertical && !!(root.current && root.barNext)
     readonly property string statusText: {
       if (!root.next) return root.current ? translations.t("barCurrent").arg(root.prayerName(root.current))
         : translations.t("title")
@@ -268,27 +294,32 @@ Ui.BarWidget {
       spacing: Style.space(4)
       layoutDirection: Commons.I18n.rightToLeft ? Qt.RightToLeft : Qt.LeftToRight
 
-      BarLabel { text: "☾" }
-
       BarLabel {
-        visible: !root.vertical && !!(root.current || root.next)
-        text: root.current ? root.shortPrayerName(root.current) : root.next ? root.shortPrayerName(root.next.entry) : ""
-        font.bold: root.current !== null
+        visible: !button.leadingPrayer || !button.useIcons
+        text: "☾"
       }
 
       BarLabel {
-        visible: !root.vertical && root.current !== null && root.next !== null
+        visible: !!button.leadingPrayer && (!root.vertical || button.useIcons)
+        text: button.leadingPrayer ? root.barPrayerLabel(button.leadingPrayer) : ""
+        font.bold: !!root.current && !button.useIcons
+        font.pixelSize: button.useIcons ? Style.font.icon : button.fontSize
+      }
+
+      BarLabel {
+        visible: button.showFollowingPrayer
         text: Commons.I18n.rightToLeft ? "←" : "→"
         color: Util.alpha(button.foreground, 0.78)
       }
 
       BarLabel {
-        visible: !root.vertical && root.current !== null && root.next !== null
-        text: root.next ? root.shortPrayerName(root.next.entry) : ""
+        visible: button.showFollowingPrayer
+        text: root.barNext ? root.barPrayerLabel(root.barNext) : ""
+        font.pixelSize: button.useIcons ? Style.font.icon : button.fontSize
       }
 
       BarLabel {
-        visible: !root.vertical && root.next !== null
+        visible: !root.vertical && root.barNext !== null
         text: root.current ? root.compactCountdown : translations.t("barIn").arg(root.compactCountdown)
         color: Util.alpha(button.foreground, 0.78)
       }

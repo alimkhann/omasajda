@@ -1,6 +1,6 @@
 # OmaSajda
 
-Islamic prayer times for the Omarchy bar. The bar shows the current prayer and the time until the next one. Click the crescent for exact times and today's or tomorrow's timetable. The timetable is calculated offline.
+Islamic prayer times for the Omarchy bar. The bar shows the current prayer and adds the next prayer with a countdown when it is less than 30 minutes away. Between prayer windows, the bar shows the next prayer. Choose Full names, Short names, or Icons under Settings → Bar display. Click the crescent for exact times and today's or tomorrow's timetable. The timetable is calculated offline.
 
 ![OmaSajda showing a timetable in its Omarchy popover](preview.png)
 

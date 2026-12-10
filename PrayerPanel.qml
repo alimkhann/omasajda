@@ -218,6 +218,8 @@ PanelKeyCatcher {
             required property var modelData
             readonly property bool upcoming: !!root.next && modelData.at === root.next.entry.at &&
               modelData.id === root.next.entry.id
+            readonly property color rowColor: upcoming ? root.accent
+              : modelData.id === "sunrise" ? root.muted : root.ink
             Layout.fillWidth: true
             implicitHeight: Math.max(Style.space(25), entry.implicitHeight + Style.space(6))
             radius: Style.cornerRadius
@@ -231,18 +233,24 @@ PanelKeyCatcher {
               spacing: Style.space(9)
 
               PanelText {
+                Layout.preferredWidth: Style.space(19)
+                horizontalAlignment: Text.AlignHCenter
+                text: root.widget.prayerIcon(prayerRow.modelData.id)
+                color: prayerRow.upcoming ? root.accent : root.muted
+                Accessible.ignored: true
+              }
+
+              PanelText {
                 Layout.fillWidth: true
-                text: root.strings.t("prayer." + prayerRow.modelData.id)
+                text: root.widget.prayerName(prayerRow.modelData)
                 elide: Text.ElideRight
-                color: prayerRow.upcoming ? root.accent
-                  : prayerRow.modelData.id === "sunrise" ? root.muted : root.ink
+                color: prayerRow.rowColor
                 font.bold: prayerRow.upcoming
               }
 
               PanelText {
                 text: prayerRow.modelData.time || root.strings.t("timeUnavailable")
-                color: prayerRow.upcoming ? root.accent
-                  : prayerRow.modelData.id === "sunrise" ? root.muted : root.ink
+                color: prayerRow.rowColor
                 font.bold: prayerRow.upcoming
               }
             }

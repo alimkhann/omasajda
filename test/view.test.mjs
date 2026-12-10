@@ -113,3 +113,17 @@ test('keeps Isha active through midnight until the next Fajr', () => {
   assert.equal(viewAt(overnight, tomorrow).next.entry, fajr);
   assert.equal(viewAt(overnight, fajr.at).current, fajr);
 });
+
+test('adds the next prayer to the bar only below 30 minutes during a prayer window', () => {
+  const atThreshold = viewAt(schedule, isha.at - 30 * 60_000);
+  assert.equal(atThreshold.current, maghrib);
+  assert.equal(atThreshold.next.entry, isha);
+  assert.equal(atThreshold.barNext, null);
+  assert.equal(viewAt(schedule, isha.at - 30 * 60_000 + 1).barNext, isha);
+});
+
+test('shows the next prayer in the bar between prayer windows', () => {
+  const afterSunrise = viewAt(schedule, sunrise.at);
+  assert.equal(afterSunrise.current, null);
+  assert.equal(afterSunrise.barNext, dhuhr);
+});

@@ -238,6 +238,24 @@ FocusScope {
         }
       }
 
+      Dropdown {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        enabled: !root.widget.savingSettings
+        label: root.strings.t("barDisplay")
+        value: root.widget.barDisplay
+        options: root.widget.displayModes.map(mode => ({
+          value: mode,
+          label: mode === "icons"
+            ? root.strings.t("displayIconOption").arg(root.widget.prayerIcon("maghrib"))
+            : root.strings.t("display." + mode)
+        }))
+        onChanged: selected => {
+          root.widget.saveSetting("display", selected)
+          value = Qt.binding(() => root.widget.barDisplay)
+        }
+      }
+
       Caption {
         visible: root.widget.settingsFailed
         Layout.fillWidth: true

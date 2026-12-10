@@ -59,5 +59,9 @@
   "prayerShort.asr": "Asr",
   "prayerShort.maghrib": "Mgb",
   "prayerShort.isha": "Isha",
-  "durationCompact": "%1h%2m"
+  "durationCompact": "%1h%2m",
+  "barDisplay": "Bar display",
+  "display.full": "Full names",
+  "display.short": "Short names",
+  "displayIconOption": "%1 Icons"
 }

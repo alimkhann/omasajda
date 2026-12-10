@@ -6,7 +6,7 @@ function windowEnd(prayer, day, tomorrow) {
 }
 
 function viewAt(schedule, now) {
-  const result = { today: null, tomorrow: null, current: null, next: null };
+  const result = { today: null, tomorrow: null, current: null, next: null, barNext: null };
   if (!schedule || now < schedule.days[0].startsAt) return result;
 
   const index = schedule.days.findIndex(day => day.startsAt > now);
@@ -29,6 +29,9 @@ function viewAt(schedule, now) {
         }
       }
     }
+  }
+  if (result.next && (!result.current || result.next.entry.at - now < 30 * 60_000)) {
+    result.barNext = result.next.entry;
   }
   return result;
 }
