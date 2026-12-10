@@ -30,7 +30,7 @@ ColumnLayout {
     font.pixelSize: Style.font.bodySmall
   }
 
-  component DetailButton: Button {
+  component DetailButton: PrayerIconButton {
     foreground: root.ink
     bordered: true
     focusable: true
@@ -71,7 +71,7 @@ ColumnLayout {
 
     DetailButton {
       Layout.alignment: Qt.AlignTop
-      iconText: root.widget.prayerIcon("guide")
+      glyph: root.widget.prayerIcon("guide")
       tooltipText: root.strings.t("extraGuideFor").arg(root.title)
       onClicked: if (root.item) Qt.openUrlExternally(root.item.guide)
     }
@@ -79,7 +79,7 @@ ColumnLayout {
     DetailButton {
       Layout.alignment: Qt.AlignTop
       visible: !!root.item && !root.caution
-      iconText: root.widget.prayerIcon(root.pinned ? "remove" : "add")
+      glyph: root.widget.prayerIcon(root.pinned ? "remove" : "add")
       tooltipText: root.strings.t(root.pinned ? "removeFromTable" : "addToTable")
       enabled: !root.widget.savingSettings
       Accessible.description: root.title

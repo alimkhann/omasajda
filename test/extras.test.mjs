@@ -64,7 +64,7 @@ test('shows Tarawih automatically on the nights in Muftiyat’s published Ramada
   }
 });
 
-test('shows solar cautions without pins and groups the physical sunrise window under the published cutoff', () => {
+test('shows the physical sunrise caution separately from the published cutoff without pins', () => {
   const rows = timetableRows(today, 'hanafi', []);
   assert.deepEqual(ids(rows), [
     'fajr', 'sunrise', 'sunrisePause', 'noonPause', 'dhuhr', 'asr', 'sunsetPause', 'maghrib', 'isha',
@@ -73,7 +73,7 @@ test('shows solar cautions without pins and groups the physical sunrise window u
   assert.equal(sunrise.kind, 'marker');
   assert.equal(sunrise.time, '07:49');
   const caution = rows.find(row => row.id === 'sunrisePause');
-  assert.equal(sunrise.sunriseGroup && caution.sunriseGroup, true);
+  assert.equal(caution.kind, 'caution');
   assert.deepEqual([caution.detail.start.time, caution.detail.end.time], ['07:54', '08:39']);
   assert.ok(!ids(timetableRows(today, 'jafari', [])).includes('sunrisePause'));
   assert.ok(!ids(timetableRows(friday, 'shafii', [])).includes('noonPause'));

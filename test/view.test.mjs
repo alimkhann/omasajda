@@ -138,3 +138,26 @@ test('shows the next prayer in the bar between prayer windows', () => {
   assert.equal(afterSunrise.current, null);
   assert.equal(afterSunrise.barNext, dhuhr);
 });
+
+test('includes a timed pin in the countdown without replacing the current daily prayer', () => {
+  const tahajjud = { id: 'tahajjud', kind: 'extra', at: at('2026-12-05T04:00+05:00') };
+  const midnight = { id: 'midnight', kind: 'marker', at: tomorrow };
+  const cautions = { id: 'sunsetPause', kind: 'caution', at: isha.at + 1 };
+  const extras = [[midnight, tahajjud, cautions]];
+  const early = viewAt(schedule, isha.at, extras);
+  assert.equal(early.next.entry, tahajjud);
+  assert.equal(early.next.tomorrow, true);
+  assert.equal(early.current, isha);
+  assert.equal(early.barNext, null);
+  assert.equal(viewAt(schedule, tahajjud.at - 60_000, extras).barNext, tahajjud);
+  assert.equal(viewAt(schedule, tahajjud.at, extras).next.entry, fajr);
+});
+
+test('shows a relative pin alongside the daily prayer whose time anchors it', () => {
+  const witr = { id: 'witr', kind: 'extra', at: isha.at, relative: 'afterIsha' };
+  const nearIsha = viewAt(schedule, isha.at - 60_000, [[witr]]);
+  assert.equal(nearIsha.next.entry, isha);
+  assert.equal(nearIsha.barNext, isha);
+  assert.deepEqual(nearIsha.nextCompanions, [witr]);
+  assert.deepEqual(viewAt(schedule, isha.at, [[witr]]).nextCompanions, []);
+});

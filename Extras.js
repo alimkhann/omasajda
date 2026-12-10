@@ -127,27 +127,14 @@ function timingLabel(id) {
   return '';
 }
 
-function timetableRows(day, tradition, pinnedIds) {
-  if (!day) return [];
-  const cautions = restrictionsFor(day, tradition);
-  const sunriseCaution = cautions.find(item => item.id === 'sunrisePause');
-  const rows = day.entries.map(entry => Object.assign({}, entry, {
-    kind: entry.id === 'sunrise' ? 'marker' : 'prayer',
-    sunriseGroup: entry.id === 'sunrise' && !!sunriseCaution,
-    order: 0,
-  }));
-  for (const item of cautions) {
-    rows.push({
-      id: item.id, kind: 'caution', at: item.start.at, until: item.end.at, detail: item,
-      sunriseGroup: item === sunriseCaution, order: 0,
-    });
-  }
-
+function pinnedRows(day, tradition, pinnedIds) {
+  if (!day || !pinnedIds.length) return [];
   const maghrib = day.entries.find(entry => entry.id === 'maghrib')?.at;
   const isha = day.entries.find(entry => entry.id === 'isha')?.at;
   const { midnight, nextFajr, lastThird } = day.extras || {};
   const available = extraEntries(day, tradition, false);
   const nightEnd = nextFajr?.at;
+  const rows = [];
   for (const item of available) {
     if (!pinnedIds.includes(item.id)) continue;
     const id = item.id;
@@ -165,6 +152,19 @@ function timetableRows(day, tradition, pinnedIds) {
   return rows.sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || a.order - b.order);
 }
 
+function timetableRows(day, tradition, pinnedIds) {
+  if (!day) return [];
+  const rows = day.entries.map(entry => Object.assign({}, entry, {
+    kind: entry.id === 'sunrise' ? 'marker' : 'prayer',
+    order: 0,
+  }));
+  for (const item of restrictionsFor(day, tradition)) {
+    rows.push({ id: item.id, kind: 'caution', at: item.start.at, until: item.end.at, detail: item, order: 0 });
+  }
+  return rows.concat(pinnedRows(day, tradition, pinnedIds))
+    .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || a.order - b.order);
+}
+
 function rowPassed(row, now, current) {
   const end = row.until ?? row.at;
   return Number.isFinite(end) && end <= now &&
@@ -172,5 +172,5 @@ function rowPassed(row, now, current) {
 }
 
 if (typeof module !== 'undefined') module.exports = {
-  supportedTraditions, activeRestriction, extraEntries, restrictionsFor, timingLabel, timetableRows, rowPassed,
+  supportedTraditions, activeRestriction, extraEntries, restrictionsFor, timingLabel, pinnedRows, timetableRows, rowPassed,
 };

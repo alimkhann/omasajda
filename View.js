@@ -5,8 +5,8 @@ function windowEnd(prayer, day, tomorrow) {
   return day.entries.find(entry => entry.id === endId)?.at;
 }
 
-function viewAt(schedule, now) {
-  const result = { today: null, tomorrow: null, current: null, next: null, barNext: null };
+function viewAt(schedule, now, extrasByDay = []) {
+  const result = { today: null, tomorrow: null, current: null, next: null, nextCompanions: [], barNext: null };
   if (!schedule || now < schedule.days[0].startsAt) return result;
 
   const index = schedule.days.findIndex(day => day.startsAt > now);
@@ -14,20 +14,33 @@ function viewAt(schedule, now) {
   result.today = schedule.days[index - 1];
   result.tomorrow = schedule.days[index];
 
+  function considerNext(entry) {
+    if (!Number.isFinite(entry.at) || entry.at <= now) return;
+    if (!result.next || entry.at < result.next.entry.at) {
+      result.next = { entry, tomorrow: entry.at >= result.tomorrow.startsAt };
+      result.nextCompanions = [];
+    } else if (entry.kind === 'extra' && entry.at === result.next.entry.at) {
+      result.nextCompanions.push(entry);
+    }
+  }
+
   for (let i = 0; i <= index; i++) {
     const day = schedule.days[i];
     for (const entry of day.entries) {
       if (entry.id === 'sunrise' || entry.at === null) continue;
       if (entry.at > now) {
-        if (!result.next || entry.at < result.next.entry.at) {
-          result.next = { entry, tomorrow: i === index };
-        }
+        considerNext(entry);
       } else {
         const end = windowEnd(entry.id, day, schedule.days[i + 1]);
         if (Number.isFinite(end) && now < end && (!result.current || entry.at > result.current.at)) {
           result.current = entry;
         }
       }
+    }
+  }
+  for (let i = 0; i <= index; i++) {
+    for (const entry of extrasByDay[i] || []) {
+      if (entry.kind === 'extra') considerNext(entry);
     }
   }
   if (result.next && (!result.current || result.next.entry.at - now < 30 * 60_000)) {

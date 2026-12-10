@@ -41,16 +41,13 @@ FocusScope {
 
     Rectangle {
       Layout.fillWidth: true
-      implicitHeight: rail.implicitHeight + Style.space(4)
+      implicitHeight: rail.implicitHeight
       color: root.railColor
       radius: Style.cornerRadius
 
       RowLayout {
         id: rail
         anchors.fill: parent
-        anchors.leftMargin: Style.space(4)
-        anchors.rightMargin: Style.space(4)
-        anchors.topMargin: Style.space(4)
         spacing: Style.space(2)
         uniformCellSizes: true
 
@@ -92,6 +89,7 @@ FocusScope {
               text: root.strings.t("extraTooltip").arg(tab.label).arg(tab.description)
               width: Math.min(implicitWidth, root.width)
               padding: Style.space(6)
+              margins: Style.space(6)
 
               background: Rectangle {
                 color: Commons.Color.tooltip.background
@@ -115,12 +113,10 @@ FocusScope {
               bottomRightRadius: 0
               border.width: tab.visualFocus ? 1 : 0
               border.color: root.accent
+              Behavior on color { ColorAnimation { duration: Style.duration(120) } }
             }
 
-            contentItem: Text {
-              textFormat: Text.PlainText
-              horizontalAlignment: Text.AlignHCenter
-              verticalAlignment: Text.AlignVCenter
+            contentItem: PrayerGlyph {
               text: root.widget.prayerIcon(tab.modelData.id)
               color: tab.selected ? root.accent : root.ink
               font.family: Style.font.family
@@ -144,6 +140,7 @@ FocusScope {
     }
 
     Rectangle {
+      id: detailsCard
       visible: !!root.selected
       Layout.fillWidth: true
       implicitHeight: details.implicitHeight + Style.space(18)
@@ -151,6 +148,22 @@ FocusScope {
       radius: Style.cornerRadius
       topLeftRadius: 0
       topRightRadius: 0
+
+      Connections {
+        target: root
+        function onSelectedIdChanged() {
+          if (root.selectedId) detailsFade.restart()
+        }
+      }
+
+      NumberAnimation {
+        id: detailsFade
+        target: detailsCard
+        property: "opacity"
+        from: 0.7
+        to: 1
+        duration: Style.duration(140)
+      }
 
       PrayerExtraDetail {
         id: details

@@ -35,9 +35,12 @@ Ui.BarWidget {
   property var detectedProfile: null
   property bool detectionFailed: false
   readonly property double now: clock.date.getTime()
-  readonly property var view: Schedule.viewAt(timetable, now)
+  readonly property var pinnedSchedule: timetable && pinnedExtras.length
+    ? timetable.days.map(day => ExtraSchedule.pinnedRows(day, tradition, pinnedExtras)) : []
+  readonly property var view: Schedule.viewAt(timetable, now, pinnedSchedule)
   readonly property var current: view.current
   readonly property var next: view.next
+  readonly property var nextCompanions: view.nextCompanions
   readonly property var barNext: view.barNext
   readonly property var displayModes: ["full", "short", "icons"]
   readonly property string barDisplay: {
@@ -107,7 +110,7 @@ Ui.BarWidget {
   implicitHeight: button.implicitHeight
 
   function prayerName(entry) {
-    return translations.t("prayer." + entry.id)
+    return translations.t((entry.kind === "extra" ? "extra." : "prayer.") + entry.id)
   }
 
   function prayerIcon(id) {
@@ -115,8 +118,12 @@ Ui.BarWidget {
   }
 
   function barPrayerLabel(entry, narrow) {
-    if (barDisplay === "icons") return prayerIcon(entry.id)
-    return translations.t((narrow || barDisplay === "short" ? "prayerShort." : "prayer.") + entry.id)
+    if (!narrow && barDisplay === "full") return prayerName(entry)
+    return translations.t((entry.kind === "extra" ? "extraShort." : "prayerShort.") + entry.id)
+  }
+
+  function nextTimeLabel(entry) {
+    return entry.relative ? translations.t(entry.relative) : clockTime(entry.time)
   }
 
   function extraTiming(item) {
@@ -345,6 +352,8 @@ Ui.BarWidget {
     readonly property var leadingPrayer: root.current || root.barNext
     readonly property bool caution: root.solarRestriction !== null
     readonly property bool showFollowingPrayer: !caution && !root.vertical && !!(root.current && root.barNext)
+    readonly property bool showCompanions: !caution && !root.vertical && !!root.barNext &&
+      root.nextCompanions.length > 0
     readonly property string statusText: {
       if (caution) return translations.t("solarAlert")
         .arg(translations.t("extra." + root.solarRestriction.id)).arg(root.restrictionCountdown)
@@ -352,8 +361,14 @@ Ui.BarWidget {
       if (!root.next) return root.current ? translations.t("barCurrent").arg(root.prayerName(root.current))
         : translations.t("title")
       const nextLabel = translations.t("barUpcoming").arg(root.prayerName(root.next.entry)).arg(root.countdown)
-      if (!root.current) return nextLabel
-      return translations.t("barCurrentAndUpcoming").arg(root.prayerName(root.current)).arg(nextLabel)
+      const status = root.current
+        ? translations.t("barCurrentAndUpcoming").arg(root.prayerName(root.current)).arg(nextLabel)
+        : nextLabel
+      if (!root.nextCompanions.length) return status
+      const companions = root.nextCompanions.map(entry => entry.relative
+        ? translations.t("extraTooltip").arg(root.prayerName(entry)).arg(root.nextTimeLabel(entry))
+        : root.prayerName(entry))
+      return status + " · " + translations.t("nextWithPins").arg(companions.join(", "))
     }
     labelVisible: false
     hasVisualContent: true
@@ -373,6 +388,12 @@ Ui.BarWidget {
       color: button.foreground
     }
 
+    component BarGlyph: PrayerGlyph {
+      anchors.verticalCenter: parent.verticalCenter
+      font.family: button.fontFamily
+      color: button.foreground
+    }
+
     Row {
       id: label
       anchors.centerIn: parent
@@ -380,11 +401,10 @@ Ui.BarWidget {
       spacing: Style.space(4)
       layoutDirection: Commons.I18n.rightToLeft ? Qt.RightToLeft : Qt.LeftToRight
 
-      BarLabel {
+      BarGlyph {
         visible: button.caution
         text: root.prayerIcon("caution")
         color: Commons.Color.urgent
-        font.pixelSize: Style.font.icon
       }
 
       BarLabel {
@@ -394,17 +414,21 @@ Ui.BarWidget {
         font.bold: true
       }
 
-      BarLabel {
+      BarGlyph {
         visible: !button.caution && !button.leadingPrayer
         text: root.prayerIcon("setup")
-        font.pixelSize: Style.font.icon
+      }
+
+      BarGlyph {
+        visible: !button.caution && button.useIcons && !!button.leadingPrayer
+        text: button.leadingPrayer ? root.prayerIcon(button.leadingPrayer.id) : ""
       }
 
       BarLabel {
-        visible: !button.caution && !!button.leadingPrayer
+        visible: !button.caution && !button.useIcons && !!button.leadingPrayer
         text: button.leadingPrayer ? root.barPrayerLabel(button.leadingPrayer, root.vertical) : ""
-        font.bold: !!root.current && !button.useIcons
-        font.pixelSize: button.useIcons ? Style.font.icon : root.vertical ? Style.font.bodySmall : button.fontSize
+        font.bold: !!root.current
+        font.pixelSize: root.vertical ? Style.font.bodySmall : button.fontSize
       }
 
       BarLabel {
@@ -414,9 +438,19 @@ Ui.BarWidget {
       }
 
       BarLabel {
-        visible: button.showFollowingPrayer
+        visible: button.showFollowingPrayer && !button.useIcons
         text: root.barNext ? root.barPrayerLabel(root.barNext) : ""
-        font.pixelSize: button.useIcons ? Style.font.icon : button.fontSize
+      }
+
+      BarGlyph {
+        visible: button.showFollowingPrayer && button.useIcons
+        text: root.barNext ? root.prayerIcon(root.barNext.id) : ""
+      }
+
+      BarLabel {
+        visible: button.showCompanions
+        text: "+"
+        color: Util.alpha(button.foreground, 0.78)
       }
 
       BarLabel {

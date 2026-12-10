@@ -29,12 +29,13 @@ PanelKeyCatcher {
   readonly property color divider: Util.alpha(ink, 0.11)
 
   implicitHeight: editing ? (settingsLoader.item ? settingsLoader.item.implicitHeight : 0) : stack.implicitHeight
-  blocked: editing || extraPanel.activeFocus || table.activeFocus
+  blocked: editing || extraPanel.activeFocus || table.activeFocus || hero.activeFocus
   onSelectedDayChanged: openTableDetail = ""
   onEditingChanged: Qt.callLater(function() { root.initialFocus.forceActiveFocus() })
   onCloseRequested: widget.close()
   onTabRequested: direction => {
     if (direction > 0 && extraPanel.visible) extraPanel.focusFirst()
+    else if (direction > 0 && hero.focusNext()) return
     else if (direction > 0 && table.focusFirst()) return
     else widget.bar.switchPanelFrom(widget, direction)
   }
@@ -47,6 +48,7 @@ PanelKeyCatcher {
     if (footerFocus === -1 && selectedDay) widget.saveSetting("showExtras", !widget.showExtras)
     else if (footerFocus === 1 || !widget.hasLocation) widget.settingsOpen = true
     else if (widget.failed) widget.refresh()
+    else hero.toggleTiming()
   }
 
   component PanelText: Text {
@@ -96,8 +98,8 @@ PanelKeyCatcher {
           elide: Text.ElideRight
         }
 
-        Button {
-          iconText: root.widget.prayerIcon("settings")
+        PrayerIconButton {
+          glyph: root.widget.prayerIcon("settings")
           tooltipText: root.strings.t("settings")
           foreground: root.ink
           horizontalPadding: Style.space(7)
@@ -115,7 +117,7 @@ PanelKeyCatcher {
         Layout.fillWidth: true
         spacing: Style.space(6)
 
-        PanelText {
+        PrayerGlyph {
           text: root.widget.prayerIcon("caution")
           font.pixelSize: Style.font.icon
           color: Commons.Color.urgent
@@ -145,56 +147,11 @@ PanelKeyCatcher {
         }
       }
 
-      Rectangle {
-        visible: !!(root.current || root.next)
+      PrayerHero {
+        id: hero
         Layout.fillWidth: true
-        implicitHeight: hero.implicitHeight + Style.space(22)
-        radius: Style.cornerRadius
-        color: Util.alpha(root.accent, 0.11)
-
-        GridLayout {
-          id: hero
-          anchors.fill: parent
-          anchors.margins: Style.space(11)
-          columns: 2
-          rowSpacing: Style.space(5)
-          columnSpacing: Style.space(8)
-
-          PanelText {
-            Layout.fillWidth: true
-            text: root.strings.t(root.current ? "currentPrayer"
-              : root.next && root.next.tomorrow ? "nextTomorrow" : "next")
-            font.pixelSize: Style.font.bodySmall
-            color: root.muted
-            elide: Text.ElideRight
-          }
-
-          PanelText {
-            Layout.alignment: Qt.AlignRight
-            text: root.next ? root.strings.t(root.current ? "nextIn" : "inDuration").arg(root.widget.countdown) : ""
-            font.pixelSize: Style.font.bodySmall
-            font.bold: true
-            color: root.accent
-          }
-
-          PanelText {
-            Layout.fillWidth: true
-            text: root.current ? root.widget.prayerName(root.current)
-              : root.next ? root.widget.prayerName(root.next.entry) : ""
-            elide: Text.ElideRight
-            font.pixelSize: Style.font.display
-            font.bold: true
-          }
-
-          PanelText {
-            Layout.alignment: Qt.AlignRight
-            text: !root.next ? "" : root.current
-              ? root.strings.t("prayerAt").arg(root.widget.prayerName(root.next.entry)).arg(root.widget.clockTime(root.next.entry.time))
-              : root.widget.clockTime(root.next.entry.time)
-            font.pixelSize: root.current ? Style.font.title : Style.font.display
-            font.bold: true
-          }
-        }
+        widget: root.widget
+        onExitRequested: root.forceActiveFocus()
       }
 
       ColumnLayout {
@@ -241,16 +198,47 @@ PanelKeyCatcher {
         Layout.fillWidth: true
         spacing: Style.space(8)
 
-        ButtonGroup {
-          focusable: false
-          foreground: root.ink
-          fontSize: Style.font.bodySmall
-          options: [
-            { value: "today", label: root.strings.t("today") },
-            { value: "tomorrow", label: root.strings.t("tomorrow") }
-          ]
-          value: root.widget.showTomorrow ? "tomorrow" : "today"
-          onChanged: value => root.widget.showTomorrow = value === "tomorrow"
+        RowLayout {
+          spacing: Style.space(3)
+
+          Repeater {
+            model: ["today", "tomorrow"]
+
+            delegate: Controls.AbstractButton {
+              id: dayButton
+              required property string modelData
+              readonly property bool selectedDay: root.widget.showTomorrow === (modelData === "tomorrow")
+              implicitWidth: dayLabel.implicitWidth + Style.space(18)
+              implicitHeight: Style.space(29)
+              hoverEnabled: true
+              focusPolicy: Qt.NoFocus
+              onClicked: root.widget.showTomorrow = modelData === "tomorrow"
+              Accessible.role: Accessible.PageTab
+              Accessible.name: dayLabel.text
+              Accessible.selected: selectedDay
+              Accessible.onPressAction: clicked()
+
+              HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+              background: Rectangle {
+                color: dayButton.selectedDay ? Util.alpha(root.accent, 0.18)
+                  : dayButton.hovered ? Util.alpha(root.ink, 0.075) : "transparent"
+                radius: Style.cornerRadius
+
+                Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+              }
+
+              contentItem: PanelText {
+                id: dayLabel
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: root.strings.t(dayButton.modelData)
+                font.pixelSize: Style.font.bodySmall
+                font.bold: true
+                color: dayButton.selectedDay ? root.ink : root.muted
+              }
+            }
+          }
         }
 
         PanelText {
@@ -312,6 +300,7 @@ PanelKeyCatcher {
                 modelData.id === root.next.entry.id
               readonly property bool current: !!root.current && modelData.at === root.current.at &&
                 modelData.id === root.current.id
+              readonly property color detailSurface: Util.alpha(root.ink, 0.115)
               readonly property color warningInk: Commons.Color.urgent
               readonly property color fadedWarning: Util.alpha(warningInk, 0.65)
               readonly property color rowInk: passed ? root.faded : caution ? warningInk
@@ -329,17 +318,24 @@ PanelKeyCatcher {
               Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: Math.max(Style.space(32), entry.implicitHeight + Style.space(6))
-                color: prayerRow.upcoming ? Util.alpha(root.accent, 0.12)
-                  : prayerRow.activeCaution ? Util.alpha(prayerRow.warningInk, 0.10)
-                  : prayerRow.modelData.sunriseGroup ? Util.alpha(root.ink, 0.04) : "transparent"
+                color: prayerRow.expanded ? prayerRow.detailSurface
+                  : rowHover.hovered ? Util.alpha(root.ink, 0.075)
+                  : prayerRow.upcoming ? Util.alpha(root.accent, 0.12)
+                  : prayerRow.activeCaution ? Util.alpha(prayerRow.warningInk, 0.10) : "transparent"
+
+                Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+
+                HoverHandler {
+                  id: rowHover
+                  cursorShape: prayerRow.detail ? Qt.PointingHandCursor : Qt.ArrowCursor
+                }
 
                 Rectangle {
                   anchors.bottom: parent.bottom
                   width: parent.width
                   height: 1
                   color: root.divider
-                  visible: prayerRow.modelData.id !== root.tableRows[root.tableRows.length - 1]?.id &&
-                    !(prayerRow.modelData.id === "sunrise" && prayerRow.modelData.sunriseGroup)
+                  visible: !prayerRow.expanded && prayerRow.modelData.id !== root.tableRows[root.tableRows.length - 1]?.id
                 }
 
                 Controls.AbstractButton {
@@ -360,8 +356,7 @@ PanelKeyCatcher {
                   Accessible.onPressAction: clicked()
 
                   background: Rectangle {
-                    color: rowButton.hovered || rowButton.visualFocus || prayerRow.expanded
-                      ? Util.alpha(root.ink, 0.075) : "transparent"
+                    color: "transparent"
                     border.width: rowButton.visualFocus ? 1 : 0
                     border.color: root.accent
                   }
@@ -375,9 +370,9 @@ PanelKeyCatcher {
                   anchors.rightMargin: Style.space(7)
                   spacing: Style.space(8)
 
-                  PanelText {
+                  PrayerGlyph {
                     Layout.preferredWidth: Style.space(17)
-                    horizontalAlignment: Text.AlignHCenter
+                    Layout.fillHeight: true
                     text: root.widget.prayerIcon(prayerRow.caution ? "caution" : prayerRow.modelData.id)
                     color: prayerRow.caution && prayerRow.passed ? prayerRow.fadedWarning : prayerRow.rowInk
                     Accessible.ignored: true
@@ -415,7 +410,7 @@ PanelKeyCatcher {
                     }
 
                     Item {
-                      implicitWidth: rowButton.hovered || rowButton.visualFocus ? Style.space(16) : 0
+                      implicitWidth: prayerRow.detail && (rowHover.hovered || rowButton.visualFocus) ? Style.space(16) : 0
                       implicitHeight: chevron.implicitHeight
                       clip: true
 
@@ -427,7 +422,7 @@ PanelKeyCatcher {
                         }
                       }
 
-                      PanelText {
+                      PrayerGlyph {
                         id: chevron
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
@@ -444,14 +439,33 @@ PanelKeyCatcher {
                 active: prayerRow.expanded
                 visible: active
                 Layout.fillWidth: true
-                Layout.leftMargin: Style.space(34)
-                Layout.rightMargin: Style.space(9)
-                Layout.topMargin: active ? Style.space(6) : 0
-                Layout.bottomMargin: active ? Style.space(9) : 0
-                sourceComponent: PrayerExtraDetail {
-                  widget: root.widget
-                  item: prayerRow.detail
-                  caution: prayerRow.caution
+                sourceComponent: Rectangle {
+                  implicitHeight: rowDetail.implicitHeight + Style.space(15)
+                  color: prayerRow.detailSurface
+
+                  PrayerExtraDetail {
+                    id: rowDetail
+                    anchors.fill: parent
+                    anchors.leftMargin: Style.space(34)
+                    anchors.rightMargin: Style.space(9)
+                    anchors.topMargin: Style.space(4)
+                    anchors.bottomMargin: Style.space(11)
+                    widget: root.widget
+                    item: prayerRow.detail
+                    caution: prayerRow.caution
+                    NumberAnimation on opacity {
+                      from: 0
+                      to: 1
+                      duration: Style.duration(155)
+                    }
+                  }
+
+                  Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: root.divider
+                  }
                 }
               }
             }
@@ -474,14 +488,13 @@ PanelKeyCatcher {
           elide: Text.ElideRight
         }
 
-        Button {
+        PrayerIconButton {
           visible: root.selectedDay !== null
-          iconText: root.widget.prayerIcon("extras")
+          glyph: root.widget.prayerIcon("extras")
           tooltipText: root.strings.t("extras")
           foreground: root.ink
           horizontalPadding: Style.space(7)
           verticalPadding: Style.space(4)
-          bordered: true
           selected: root.widget.showExtras
           hasCursor: root.footerFocus === -1
           enabled: !root.widget.savingSettings

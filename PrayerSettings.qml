@@ -105,7 +105,7 @@ FocusScope {
     }
   }
 
-  component IconControl: Button {
+  component IconControl: PrayerIconButton {
     focusable: true
     horizontalPadding: Style.space(5)
     foreground: root.ink
@@ -149,7 +149,7 @@ FocusScope {
 
         IconControl {
           id: back
-          iconText: root.widget.prayerIcon(Commons.I18n.rightToLeft ? "forward" : "back")
+          glyph: root.widget.prayerIcon(Commons.I18n.rightToLeft ? "forward" : "back")
           tooltipText: root.strings.t("backToTimetable")
           onClicked: root.widget.settingsOpen = false
           Accessible.role: Accessible.Button
@@ -163,6 +163,43 @@ FocusScope {
           color: root.ink
           font.bold: true
           font.pixelSize: Style.font.heading
+        }
+
+        IconControl {
+          id: repository
+          glyph: String.fromCodePoint(0xF02A4)
+          property real labelWidth: hot || activeFocus ? starHint.implicitWidth + Style.space(6) : 0
+          Layout.preferredWidth: buttonSize + labelWidth
+          clip: true
+          onClicked: Qt.openUrlExternally("https://github.com/alimkhann/omasajda")
+          Accessible.role: Accessible.Link
+          Accessible.name: root.strings.t("starOnGithub")
+          Accessible.onPressAction: clicked()
+
+          Behavior on labelWidth {
+            NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
+          }
+
+          Caption {
+            id: starHint
+            anchors.left: parent.left
+            anchors.leftMargin: Style.space(6)
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, repository.labelWidth - Style.space(6))
+            visible: width > 0
+            elide: Text.ElideRight
+            text: root.strings.t("starOnGithub")
+            color: root.ink
+          }
+        }
+
+        IconControl {
+          glyph: String.fromCodePoint(0xF1361)
+          tooltipText: root.strings.t("marketplace")
+          onClicked: Qt.openUrlExternally("https://plugins.omarchy.org/plugin.html?id=io.github.alimkhann.omasajda")
+          Accessible.role: Accessible.Link
+          Accessible.name: tooltipText
+          Accessible.onPressAction: clicked()
         }
       }
 
@@ -197,8 +234,8 @@ FocusScope {
           }
 
           IconControl {
-            Layout.preferredHeight: cityInput.implicitHeight
-            iconText: root.widget.prayerIcon("search")
+            buttonSize: cityInput.implicitHeight
+            glyph: root.widget.prayerIcon("search")
             tooltipText: root.strings.t("search")
             bordered: true
             enabled: cityInput.text.trim().length >= 2 && !geocoder.running
@@ -210,8 +247,8 @@ FocusScope {
           }
 
           IconControl {
-            Layout.preferredHeight: cityInput.implicitHeight
-            iconText: root.widget.prayerIcon("location")
+            buttonSize: cityInput.implicitHeight
+            glyph: root.widget.prayerIcon("location")
             tooltipText: root.strings.t("autoHelp")
             bordered: true
             selected: root.widget.autoLocation
