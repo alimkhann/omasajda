@@ -9,8 +9,8 @@ const profile = {
   name: 'Ekibastuz', latitude: 51.729778, longitude: 75.326583,
   timeZone: 'Asia/Almaty', method: 'muftiyat', asr: 'hanafi',
 };
-function on(date) {
-  return JSON.parse(execFileSync(process.execPath, [script, JSON.stringify(profile), date + 'T12:00:00+05:00']));
+function on(date, location = profile) {
+  return JSON.parse(execFileSync(process.execPath, [script, JSON.stringify(location), date + 'T12:00:00+05:00']));
 }
 
 const schedule = on('2026-12-10');
@@ -77,6 +77,14 @@ test('shows the physical sunrise caution separately from the published cutoff wi
   assert.deepEqual([caution.detail.start.time, caution.detail.end.time], ['07:54', '08:39']);
   assert.ok(!ids(timetableRows(today, 'jafari', [])).includes('sunrisePause'));
   assert.ok(!ids(timetableRows(friday, 'shafii', [])).includes('noonPause'));
+});
+
+test('puts Sunrise before the caution when both start in the same minute', () => {
+  const rows = timetableRows(on('2026-12-10', { ...profile, method: 'mwl' }).days[1], 'hanafi', []);
+  const sunriseIndex = rows.findIndex(row => row.id === 'sunrise');
+  assert.equal(rows[sunriseIndex + 1].id, 'sunrisePause');
+  assert.equal(rows[sunriseIndex + 1].at, rows[sunriseIndex].at);
+  assert.ok(rows[sunriseIndex].order < rows[sunriseIndex + 1].order);
 });
 
 test('places pinned extras in time order and keeps unavailable and out-of-season items out of the table', () => {

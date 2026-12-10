@@ -159,7 +159,7 @@ function timetableRows(day, tradition, pinnedIds) {
     order: 0,
   }));
   for (const item of restrictionsFor(day, tradition)) {
-    rows.push({ id: item.id, kind: 'caution', at: item.start.at, until: item.end.at, detail: item, order: 0 });
+    rows.push({ id: item.id, kind: 'caution', at: item.start.at, until: item.end.at, detail: item, order: 1 });
   }
   return rows.concat(pinnedRows(day, tradition, pinnedIds))
     .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || a.order - b.order);
