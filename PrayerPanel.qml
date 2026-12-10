@@ -25,6 +25,7 @@ PanelKeyCatcher {
   readonly property color muted: Util.alpha(ink, 0.72)
   readonly property color faded: Util.alpha(ink, 0.58)
   readonly property color accent: Style.selectedStateColor(ink, Commons.Color.accent)
+  readonly property color divider: Util.alpha(ink, 0.11)
 
   implicitHeight: editing ? (settingsLoader.item ? settingsLoader.item.implicitHeight : 0) : stack.implicitHeight
   blocked: editing || extraPanel.activeFocus || table.activeFocus
@@ -46,8 +47,6 @@ PanelKeyCatcher {
     else if (footerFocus === 1 || !widget.hasLocation) widget.settingsOpen = true
     else if (widget.failed) widget.refresh()
   }
-
-  HoverHandler { id: panelHover }
 
   component PanelText: Text {
     textFormat: Text.PlainText
@@ -94,6 +93,19 @@ PanelKeyCatcher {
           text: root.profile ? root.profile.name : ""
           color: root.muted
           elide: Text.ElideRight
+        }
+
+        Button {
+          iconText: root.widget.prayerIcon("settings")
+          tooltipText: root.strings.t("settings")
+          foreground: root.ink
+          horizontalPadding: Style.space(7)
+          verticalPadding: Style.space(4)
+          hasCursor: root.footerFocus === 1
+          onClicked: root.widget.settingsOpen = true
+          Accessible.role: Accessible.Button
+          Accessible.name: tooltipText
+          Accessible.onPressAction: clicked()
         }
       }
 
@@ -176,8 +188,8 @@ PanelKeyCatcher {
           PanelText {
             Layout.alignment: Qt.AlignRight
             text: !root.next ? "" : root.current
-              ? root.strings.t("prayerAt").arg(root.widget.prayerName(root.next.entry)).arg(root.next.entry.time)
-              : root.next.entry.time
+              ? root.strings.t("prayerAt").arg(root.widget.prayerName(root.next.entry)).arg(root.widget.clockTime(root.next.entry.time))
+              : root.widget.clockTime(root.next.entry.time)
             font.pixelSize: root.current ? Style.font.title : Style.font.display
             font.bold: true
           }
@@ -245,9 +257,7 @@ PanelKeyCatcher {
           horizontalAlignment: Text.AlignRight
           color: root.muted
           font.pixelSize: Style.font.bodySmall
-          text: root.selectedDay
-            ? new Date(root.selectedDay.date + "T12:00:00").toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), "ddd, d MMM")
-            : ""
+          text: root.widget.dateLabel(root.selectedDay)
           elide: Text.ElideRight
         }
       }
@@ -256,7 +266,7 @@ PanelKeyCatcher {
         id: table
         Layout.fillWidth: true
         visible: root.selectedDay !== null
-        implicitHeight: rows.implicitHeight
+        implicitHeight: rows.implicitHeight + Style.space(6)
         Keys.onEscapePressed: {
           root.openTableDetail = ""
           root.forceActiveFocus()
@@ -270,10 +280,20 @@ PanelKeyCatcher {
           return true
         }
 
+        Rectangle {
+          anchors.fill: parent
+          radius: Style.cornerRadius
+          color: Util.alpha(root.ink, 0.025)
+          border.color: root.divider
+        }
+
         ColumnLayout {
           id: rows
-          width: parent.width
-          spacing: Style.space(2)
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.margins: Style.space(3)
+          spacing: 0
 
           Repeater {
             id: rowRepeater
@@ -286,7 +306,7 @@ PanelKeyCatcher {
               readonly property bool expanded: !!detail && root.openTableDetail === modelData.id
               readonly property bool passed: ExtraSchedule.rowPassed(modelData, root.widget.now, root.current)
               readonly property bool caution: modelData.kind === "caution"
-              readonly property bool sunriseCaution: modelData.id === "sunrise" && !!detail
+              readonly property bool activeCaution: caution && modelData.at <= root.widget.now && !passed
               readonly property bool upcoming: !!root.next && modelData.at === root.next.entry.at &&
                 modelData.id === root.next.entry.id
               readonly property bool current: !!root.current && modelData.at === root.current.at &&
@@ -297,20 +317,29 @@ PanelKeyCatcher {
                 : upcoming ? root.accent : modelData.kind === "marker" ? root.muted : root.ink
               readonly property string name: modelData.kind === "prayer" || modelData.id === "sunrise"
                 ? root.widget.prayerName(modelData) : root.strings.t("extra." + modelData.id)
-              readonly property string time: {
-                if (modelData.id === "sunrise" || !detail)
-                  return modelData.time || root.strings.t("timeUnavailable")
-                return root.widget.extraTiming(detail) || root.strings.t("timeUnavailable")
-              }
+              readonly property string meaning: modelData.id === "sunrise" ? ""
+                : root.strings.t("meaning." + modelData.id)
+              readonly property string time: (detail ? root.widget.extraTiming(detail)
+                : root.widget.clockTime(modelData.time)) || root.strings.t("timeUnavailable")
               readonly property alias disclosure: rowButton
               Layout.fillWidth: true
-              spacing: Style.space(5)
+              spacing: 0
 
               Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: Math.max(Style.space(25), entry.implicitHeight + Style.space(6))
-                radius: Style.cornerRadius
-                color: prayerRow.upcoming ? Util.alpha(root.accent, 0.09) : "transparent"
+                implicitHeight: Math.max(Style.space(34), entry.implicitHeight + Style.space(8))
+                color: prayerRow.upcoming ? Util.alpha(root.accent, 0.12)
+                  : prayerRow.activeCaution ? Util.alpha(prayerRow.warningInk, 0.10)
+                  : prayerRow.modelData.sunriseGroup ? Util.alpha(root.ink, 0.04) : "transparent"
+
+                Rectangle {
+                  anchors.bottom: parent.bottom
+                  width: parent.width
+                  height: 1
+                  color: root.divider
+                  visible: prayerRow.modelData.id !== root.tableRows[root.tableRows.length - 1]?.id &&
+                    !(prayerRow.modelData.id === "sunrise" && prayerRow.modelData.sunriseGroup)
+                }
 
                 Button {
                   id: rowButton
@@ -325,32 +354,29 @@ PanelKeyCatcher {
                   }
                   Accessible.role: Accessible.Button
                   Accessible.name: root.strings.t("extraDetails").arg(prayerRow.name)
-                  Accessible.description: prayerRow.sunriseCaution
-                    ? root.strings.t("extraTooltip").arg(prayerRow.time).arg(root.widget.extraTiming(prayerRow.detail))
-                    : prayerRow.time
+                  Accessible.description: root.strings.t("extraTooltip").arg(prayerRow.meaning).arg(prayerRow.time)
                   Accessible.onPressAction: clicked()
                 }
 
-                ColumnLayout {
+                RowLayout {
                   id: entry
                   anchors.fill: parent
-                  anchors.margins: Style.space(3)
+                  anchors.margins: Style.space(4)
                   anchors.leftMargin: Style.space(9)
-                  anchors.rightMargin: Style.space(5)
-                  spacing: Style.space(2)
+                  anchors.rightMargin: Style.space(7)
+                  spacing: Style.space(8)
 
-                  RowLayout {
+                  PanelText {
+                    Layout.preferredWidth: Style.space(17)
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.widget.prayerIcon(prayerRow.caution ? "caution" : prayerRow.modelData.id)
+                    color: prayerRow.caution && prayerRow.passed ? prayerRow.fadedWarning : prayerRow.rowInk
+                    Accessible.ignored: true
+                  }
+
+                  ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: Style.space(8)
-
-                    PanelText {
-                      Layout.preferredWidth: Style.space(17)
-                      horizontalAlignment: Text.AlignHCenter
-                      text: root.widget.prayerIcon(prayerRow.caution ? "caution" : prayerRow.modelData.id)
-                      color: prayerRow.caution && prayerRow.passed ? prayerRow.fadedWarning : prayerRow.rowInk
-                      Accessible.ignored: true
-                    }
-
+                    spacing: 0
                     PanelText {
                       Layout.fillWidth: true
                       text: prayerRow.name
@@ -360,51 +386,28 @@ PanelKeyCatcher {
                     }
 
                     PanelText {
-                      text: prayerRow.time
-                      color: prayerRow.rowInk
-                      font.pixelSize: prayerRow.modelData.relative ? Style.font.bodySmall : Style.font.body
-                      font.bold: prayerRow.upcoming
-                    }
-
-                    PanelText {
-                      Layout.preferredWidth: Style.space(12)
-                      horizontalAlignment: Text.AlignHCenter
-                      text: prayerRow.detail ? root.widget.prayerIcon(prayerRow.expanded ? "collapse" : "expand") : ""
-                      color: prayerRow.rowInk
-                      Accessible.ignored: true
+                      visible: prayerRow.meaning !== ""
+                      Layout.fillWidth: true
+                      text: prayerRow.meaning
+                      font.pixelSize: Style.font.bodySmall
+                      elide: Text.ElideRight
+                      color: prayerRow.passed ? root.faded : root.muted
                     }
                   }
 
-                  RowLayout {
-                    id: sunriseWindow
-                    visible: prayerRow.sunriseCaution
-                    Layout.fillWidth: true
-                    Layout.rightMargin: Style.space(20)
-                    spacing: Style.space(8)
+                  PanelText {
+                    text: prayerRow.time
+                    color: prayerRow.rowInk
+                    font.pixelSize: prayerRow.caution || prayerRow.modelData.relative ? Style.font.bodySmall : Style.font.body
+                    font.bold: prayerRow.upcoming
+                  }
 
-                    PanelText {
-                      Layout.preferredWidth: Style.space(17)
-                      horizontalAlignment: Text.AlignHCenter
-                      text: root.widget.prayerIcon("caution")
-                      color: sunriseWindow.passed ? prayerRow.fadedWarning : prayerRow.warningInk
-                      Accessible.ignored: true
-                    }
-
-                    readonly property bool passed: !prayerRow.sunriseCaution || prayerRow.detail.end.at <= root.widget.now
-                    readonly property color cautionInk: passed ? root.faded : prayerRow.warningInk
-
-                    PanelText {
-                      Layout.fillWidth: true
-                      text: root.strings.t("sunriseCautionLabel")
-                      font.pixelSize: Style.font.bodySmall
-                      color: sunriseWindow.cautionInk
-                    }
-
-                    PanelText {
-                      text: prayerRow.sunriseCaution ? root.widget.extraTiming(prayerRow.detail) : ""
-                      font.pixelSize: Style.font.bodySmall
-                      color: sunriseWindow.cautionInk
-                    }
+                  PanelText {
+                    Layout.preferredWidth: Style.space(12)
+                    horizontalAlignment: Text.AlignHCenter
+                    text: prayerRow.detail ? root.widget.prayerIcon(prayerRow.expanded ? "collapse" : "expand") : ""
+                    color: prayerRow.rowInk
+                    Accessible.ignored: true
                   }
                 }
               }
@@ -415,26 +418,17 @@ PanelKeyCatcher {
                 Layout.fillWidth: true
                 Layout.leftMargin: Style.space(34)
                 Layout.rightMargin: Style.space(9)
-                Layout.bottomMargin: active ? Style.space(6) : 0
+                Layout.topMargin: active ? Style.space(6) : 0
+                Layout.bottomMargin: active ? Style.space(9) : 0
                 sourceComponent: PrayerExtraDetail {
                   widget: root.widget
                   item: prayerRow.detail
-                  caution: prayerRow.caution || prayerRow.sunriseCaution
+                  caution: prayerRow.caution
                 }
               }
             }
           }
         }
-      }
-
-      PrayerExtras {
-        id: extraPanel
-        visible: root.selectedDay !== null && root.widget.showExtras
-        Layout.fillWidth: true
-        widget: root.widget
-        day: root.selectedDay
-        onSelectedIdChanged: if (selectedId) root.openTableDetail = ""
-        onExitRequested: root.forceActiveFocus()
       }
 
       RowLayout {
@@ -454,32 +448,31 @@ PanelKeyCatcher {
 
         Button {
           visible: root.selectedDay !== null
-          text: root.strings.t("extras")
-          fontSize: Style.font.bodySmall
+          iconText: root.widget.prayerIcon("extras")
+          tooltipText: root.strings.t("extras")
           foreground: root.ink
+          horizontalPadding: Style.space(7)
+          verticalPadding: Style.space(4)
           bordered: true
           selected: root.widget.showExtras
-          opacity: selected || hasCursor || panelHover.hovered ? 1 : 0
           hasCursor: root.footerFocus === -1
           enabled: !root.widget.savingSettings
           onClicked: root.widget.saveSetting("showExtras", !root.widget.showExtras)
           Accessible.role: Accessible.CheckBox
-          Accessible.name: text
+          Accessible.name: tooltipText
           Accessible.checked: selected
-          Accessible.onPressAction: root.widget.saveSetting("showExtras", !root.widget.showExtras)
+          Accessible.onPressAction: if (enabled) clicked()
         }
+      }
 
-        Button {
-          text: root.strings.t("settings")
-          fontSize: Style.font.bodySmall
-          foreground: root.ink
-          bordered: true
-          hasCursor: root.footerFocus === 1
-          onClicked: root.widget.settingsOpen = true
-          Accessible.role: Accessible.Button
-          Accessible.name: text
-          Accessible.onPressAction: root.widget.settingsOpen = true
-        }
+      PrayerExtras {
+        id: extraPanel
+        visible: root.selectedDay !== null && root.widget.showExtras
+        Layout.fillWidth: true
+        widget: root.widget
+        day: root.selectedDay
+        onSelectedIdChanged: if (selectedId) root.openTableDetail = ""
+        onExitRequested: root.forceActiveFocus()
       }
 
       PanelText {

@@ -12,6 +12,16 @@ function scheduleAt(now, profile = {}) {
   }));
 }
 
+test('assigns a Hijri label to the daytime date in the selected city', () => {
+  const { days } = scheduleAt('2026-12-10T01:00:00+05:00', {
+    name: 'Ekibastuz', latitude: 51.729778, longitude: 75.326583,
+    timeZone: 'Asia/Almaty', method: 'muftiyat',
+  });
+  assert.equal(days[1].date, '2026-12-10');
+  assert.equal(days[1].hijriDate, '1 Rajab 1448 AH');
+  assert.equal(days[2].hijriDate, '2 Rajab 1448 AH');
+});
+
 test('calculates the published Almaty timetable using the city date', () => {
   const schedule = scheduleAt('2026-12-04T04:00:00+05:00', {
     name: 'Almaty', latitude: 43.238293, longitude: 76.945465,

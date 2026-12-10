@@ -66,12 +66,16 @@ test('shows Tarawih automatically on the nights in Muftiyat’s published Ramada
 
 test('shows solar cautions without pins and groups the physical sunrise window under the published cutoff', () => {
   const rows = timetableRows(today, 'hanafi', []);
-  assert.deepEqual(ids(rows), ['fajr', 'sunrise', 'noonPause', 'dhuhr', 'asr', 'sunsetPause', 'maghrib', 'isha']);
+  assert.deepEqual(ids(rows), [
+    'fajr', 'sunrise', 'sunrisePause', 'noonPause', 'dhuhr', 'asr', 'sunsetPause', 'maghrib', 'isha',
+  ]);
   const sunrise = rows.find(row => row.id === 'sunrise');
   assert.equal(sunrise.kind, 'marker');
   assert.equal(sunrise.time, '07:49');
-  assert.deepEqual([sunrise.detail.start.time, sunrise.detail.end.time], ['07:54', '08:39']);
-  assert.equal(timetableRows(today, 'jafari', []).find(row => row.id === 'sunrise').detail, undefined);
+  const caution = rows.find(row => row.id === 'sunrisePause');
+  assert.equal(sunrise.sunriseGroup && caution.sunriseGroup, true);
+  assert.deepEqual([caution.detail.start.time, caution.detail.end.time], ['07:54', '08:39']);
+  assert.ok(!ids(timetableRows(today, 'jafari', [])).includes('sunrisePause'));
   assert.ok(!ids(timetableRows(friday, 'shafii', [])).includes('noonPause'));
 });
 
@@ -79,7 +83,7 @@ test('places pinned extras in time order and keeps unavailable and out-of-season
   const pins = ['witr', 'tarawih', 'tahajjud', 'ghufayla', 'imsak', 'duha'];
   const rows = timetableRows(today, 'hanafi', pins);
   assert.deepEqual(ids(rows), [
-    'imsak', 'fajr', 'sunrise', 'duha', 'noonPause', 'dhuhr', 'asr', 'sunsetPause',
+    'imsak', 'fajr', 'sunrise', 'sunrisePause', 'duha', 'noonPause', 'dhuhr', 'asr', 'sunsetPause',
     'maghrib', 'isha', 'witr', 'tahajjud',
   ]);
   assert.equal(rows.find(row => row.id === 'imsak').kind, 'marker');
@@ -93,13 +97,27 @@ test('places pinned extras in time order and keeps unavailable and out-of-season
 
 test('dims a passed row while keeping the current prayer and in-progress windows readable', () => {
   const rows = timetableRows(today, 'hanafi', ['duha']);
-  const [fajr, sunrise, duha, noon] = rows;
+  const [fajr, sunrise, sunriseCaution, duha, noon] = rows;
   const asr = rows.find(row => row.id === 'asr');
   assert.equal(rowPassed(fajr, sunrise.at, null), true);
+  assert.equal(rowPassed(sunriseCaution, sunriseCaution.at, null), false);
+  assert.equal(rowPassed(sunriseCaution, sunriseCaution.until, null), true);
   assert.equal(rowPassed(asr, asr.at + 1, asr), false);
   assert.equal(rowPassed(asr, asr.at + 1, null), true);
   assert.equal(rowPassed(duha, duha.at, null), false);
   assert.equal(rowPassed(duha, duha.until, null), true);
   assert.equal(rowPassed(noon, noon.at, null), false);
   assert.equal(rowPassed(noon, noon.until, null), true);
+});
+
+test('offers English guides for the selected school and inherits shared references', () => {
+  const guide = (id, tradition) => extraEntries(today, tradition, true).find(item => item.id === id).guide;
+  assert.match(guide('witr', 'hanafi'), /hanafi-fiqh/);
+  assert.match(guide('witr', 'shafii'), /shafii-fiqh/);
+  assert.match(guide('witr', 'maliki'), /maliki-fiqh/);
+  assert.match(guide('midnight', 'jafari'), /sistani\.org\/english\//);
+  assert.equal(guide('tarawih', 'hanafi'), guide('tarawih', 'shafii'));
+  assert.match(guide('tarawih', 'hanafi'), /dar-alifta\.org\/en\//);
+  assert.match(restrictionsFor(today, 'hanbali')[0].guide, /islamqa\.info\/en\//);
+  assert.match(restrictionsFor(today, 'hanafi')[0].guide, /hanafi-fiqh/);
 });

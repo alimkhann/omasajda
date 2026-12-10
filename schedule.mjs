@@ -56,6 +56,9 @@ function createSchedule(profile, now) {
   const hijriMonth = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
     timeZone: profile.timeZone, month: 'numeric',
   });
+  const hijriDateFormat = new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura', {
+    timeZone: profile.timeZone, day: 'numeric', month: 'long', year: 'numeric', era: 'short',
+  });
   const mark = at => Number.isFinite(at) ? { at, time: timeFormat.format(at) } : null;
   const muftiyat = profile.method === 'muftiyat';
   const adjustment = muftiyat ? (profile.latitude < 48 ? 3 : 5) : 0;
@@ -109,7 +112,8 @@ function createSchedule(profile, now) {
       sunsetStart: mark(noonAt !== null && sunsetStartAt > noonAt ? sunsetStartAt : null),
       imsak: mark(instant(values.imsak)),
     };
-    return { date, startsAt, sunsetAt, entries, extras };
+    const hijriDate = hijriDateFormat.format(startsAt + 12 * hour);
+    return { date, hijriDate, startsAt, sunsetAt, entries, extras };
   });
 
   for (let i = 0; i + 1 < days.length; i++) {

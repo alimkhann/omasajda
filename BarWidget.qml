@@ -44,6 +44,11 @@ Ui.BarWidget {
     const mode = root.setting("display", "short")
     return displayModes.includes(mode) ? mode : "short"
   }
+  readonly property string timeFormat: root.setting("timeFormat", "24h") === "12h" ? "12h" : "24h"
+  readonly property string dateFormat: {
+    const mode = root.setting("dateFormat", "short")
+    return ["short", "long", "iso", "locale", "hijri"].includes(mode) ? mode : "short"
+  }
   readonly property var traditions: ExtraSchedule.supportedTraditions()
   readonly property string tradition: {
     const value = root.setting("extrasTradition", "")
@@ -82,7 +87,16 @@ Ui.BarWidget {
     caution: 0xF073A,
     setup: 0xF1827,
     expand: 0xF0140,
-    collapse: 0xF0143
+    collapse: 0xF0143,
+    search: 0xF0349,
+    location: 0xF01A4,
+    back: 0xF0141,
+    forward: 0xF0142,
+    extras: 0xF11D9,
+    settings: 0xF08BB,
+    guide: 0xF05DA,
+    add: 0xF0415,
+    remove: 0xF0374
   })
   readonly property string countdown: next ? formatDuration(next.entry.at - now) : ""
   readonly property string compactCountdown: next ? formatDuration(next.entry.at - now, true) : ""
@@ -106,12 +120,29 @@ Ui.BarWidget {
   }
 
   function extraTiming(item) {
-    if (item.start && item.end) return translations.t("extraRange").arg(item.start.time).arg(item.end.time)
+    if (item.start && item.end)
+      return translations.t("extraRange").arg(clockTime(item.start.time)).arg(clockTime(item.end.time))
     const relative = ExtraSchedule.timingLabel(item.id)
     if (relative) return translations.t(relative)
     if (!item.start) return ""
-    if (item.id === "tahajjud" || item.id === "layl") return translations.t("extraFrom").arg(item.start.time)
-    return item.start.time
+    const time = clockTime(item.start.time)
+    if (item.id === "tahajjud" || item.id === "layl") return translations.t("extraFrom").arg(time)
+    return time
+  }
+
+  function clockTime(time) {
+    const locale = Qt.locale(Commons.I18n.formatLocale)
+    return Schedule.clockLabel(time, timeFormat, locale.amText, locale.pmText)
+  }
+
+  function dateLabel(day) {
+    if (!day) return ""
+    if (dateFormat === "iso") return day.date
+    if (dateFormat === "hijri" && day.hijriDate) return day.hijriDate
+    const date = new Date(day.date + "T12:00:00")
+    const locale = Qt.locale(Commons.I18n.formatLocale)
+    if (dateFormat === "locale") return date.toLocaleDateString(locale, Locale.ShortFormat)
+    return date.toLocaleDateString(locale, dateFormat === "long" ? "ddd, d MMMM yyyy" : "ddd, d MMM")
   }
 
   function toggleExtraPin(id) {
@@ -404,7 +435,7 @@ Ui.BarWidget {
     bar: root.bar
     open: root.opened
     focusTarget: popup.loadedContent ? popup.loadedContent.initialFocus : null
-    contentWidth: popup.fittedContentWidth(Style.space(330))
+    contentWidth: popup.fittedContentWidth(Style.space(350))
     contentHeight: popup.fittedContentHeight(popup.loadedContentHeight)
 
     content: PrayerPanel { widget: root }

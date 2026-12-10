@@ -36,6 +36,13 @@ function viewAt(schedule, now) {
   return result;
 }
 
+function clockLabel(time, mode, am, pm) {
+  if (!time || mode !== '12h') return time || '';
+  const hour = Number(time.slice(0, 2));
+  const period = hour < 12 ? am : pm;
+  return (hour % 12 || 12) + time.slice(2) + ' ' + period;
+}
+
 function savedCity(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   if (!raw.name || typeof raw.autoLocation === 'boolean') return raw;
@@ -89,4 +96,4 @@ function cityResults(text) {
   return results;
 }
 
-if (typeof module !== 'undefined') module.exports = { viewAt, networkProfile, cityResults, savedCity };
+if (typeof module !== 'undefined') module.exports = { viewAt, clockLabel, networkProfile, cityResults, savedCity };

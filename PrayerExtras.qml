@@ -1,10 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
-import qs.Ui
 import "Extras.js" as ExtraSchedule
 
 FocusScope {
@@ -15,6 +15,9 @@ FocusScope {
   signal exitRequested()
   readonly property var strings: widget.strings
   readonly property color ink: Commons.Color.popups.text
+  readonly property color accent: Style.selectedStateColor(ink, Commons.Color.accent)
+  readonly property color railColor: Util.alpha(ink, 0.07)
+  readonly property color selectedColor: Util.alpha(ink, 0.12)
   readonly property var entries: ExtraSchedule.extraEntries(day, widget.tradition, widget.yearRoundTarawih)
   property string selectedId: ""
   readonly property var selected: entries.find(entry => entry.id === selectedId)
@@ -28,58 +31,110 @@ FocusScope {
   onDayChanged: selectedId = ""
 
   function focusFirst() {
-    if (icons.count) icons.itemAt(0).forceActiveFocus()
-  }
-
-  function title(entry) {
-    return strings.t("extra." + entry.id)
+    if (tabs.count) tabs.itemAt(0).forceActiveFocus(Qt.TabFocusReason)
   }
 
   ColumnLayout {
     id: stack
     width: root.width
-    spacing: Style.space(7)
+    spacing: 0
 
-    Flow {
+    Rectangle {
       Layout.fillWidth: true
-      spacing: Style.space(2)
+      implicitHeight: rail.implicitHeight + Style.space(4)
+      color: root.railColor
+      radius: Style.cornerRadius
 
-      Repeater {
-        id: icons
-        model: root.entries
+      RowLayout {
+        id: rail
+        anchors.fill: parent
+        anchors.leftMargin: Style.space(4)
+        anchors.rightMargin: Style.space(4)
+        anchors.topMargin: Style.space(4)
+        spacing: Style.space(2)
 
-        delegate: Button {
-          id: extraIcon
-          required property var modelData
-          readonly property string time: root.widget.extraTiming(modelData)
-          readonly property string label: root.title(modelData)
-          width: Style.space(25)
-          height: Style.space(29)
-          focusable: true
-          iconText: root.widget.prayerIcon(modelData.id)
-          iconSize: Style.font.iconLarge
-          horizontalPadding: Style.space(2)
-          verticalPadding: Style.space(3)
-          foreground: root.ink
-          accent: Commons.Color.accent
-          selected: root.selectedId === modelData.id
-          active: root.widget.pinnedExtras.includes(modelData.id)
-          tooltipText: time ? root.strings.t("extraTooltip").arg(label).arg(time) : label
-          onClicked: root.selectedId = root.selectedId === modelData.id ? "" : modelData.id
-          Accessible.role: Accessible.Button
-          Accessible.name: label
-          Accessible.description: time
-          Accessible.onPressAction: root.selectedId = root.selectedId === modelData.id ? "" : modelData.id
+        Repeater {
+          id: tabs
+          model: root.entries
+
+          delegate: Controls.AbstractButton {
+            id: tab
+            required property var modelData
+            readonly property bool selected: root.selectedId === modelData.id
+            readonly property bool pinned: root.widget.pinnedExtras.includes(modelData.id)
+            readonly property string label: root.strings.t("extra." + modelData.id)
+            readonly property string meaning: root.strings.t("meaning." + modelData.id)
+            readonly property string time: root.widget.extraTiming(modelData)
+            readonly property string description: time ? root.strings.t("extraTooltip").arg(meaning).arg(time) : meaning
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            implicitHeight: Style.space(30)
+            focusPolicy: Qt.TabFocus
+            hoverEnabled: true
+            onClicked: root.selectedId = selected ? "" : modelData.id
+            Keys.onReturnPressed: clicked()
+            Keys.onEnterPressed: clicked()
+            Accessible.role: Accessible.PageTab
+            Accessible.name: label
+            Accessible.description: description
+            Accessible.selected: selected
+            Accessible.onPressAction: clicked()
+            Controls.ToolTip.delay: 400
+            Controls.ToolTip.visible: hovered && !selected
+            Controls.ToolTip.text: root.strings.t("extraTooltip").arg(label).arg(description)
+
+            background: Rectangle {
+              color: tab.selected ? root.selectedColor : tab.hovered ? root.railColor : "transparent"
+              radius: Style.cornerRadius
+              bottomLeftRadius: 0
+              bottomRightRadius: 0
+              border.width: tab.visualFocus ? 1 : 0
+              border.color: root.accent
+            }
+
+            contentItem: Text {
+              textFormat: Text.PlainText
+              horizontalAlignment: Text.AlignHCenter
+              verticalAlignment: Text.AlignVCenter
+              text: root.widget.prayerIcon(tab.modelData.id)
+              color: tab.selected ? root.accent : root.ink
+              font.family: Style.font.family
+              font.pixelSize: Style.font.iconLarge
+              Accessible.ignored: true
+            }
+
+            Rectangle {
+              visible: tab.pinned
+              anchors.top: parent.top
+              anchors.right: parent.right
+              anchors.margins: Style.space(5)
+              width: Style.space(3)
+              height: width
+              radius: width / 2
+              color: root.accent
+            }
+          }
         }
       }
     }
 
-    PrayerExtraDetail {
+    Rectangle {
       visible: !!root.selected
       Layout.fillWidth: true
-      widget: root.widget
-      item: root.selected
-      showTitle: true
+      implicitHeight: details.implicitHeight + Style.space(18)
+      color: root.selectedColor
+      radius: Style.cornerRadius
+      topLeftRadius: 0
+      topRightRadius: 0
+
+      PrayerExtraDetail {
+        id: details
+        anchors.fill: parent
+        anchors.margins: Style.space(9)
+        widget: root.widget
+        item: root.selected
+        showTitle: true
+      }
     }
   }
 }
