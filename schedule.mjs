@@ -96,6 +96,7 @@ function createSchedule(profile, now) {
       : solarElevation(values.sunset);
     const noonStart = noonAt === null ? null : noonAt - minute;
     const noonEnd = noonAt === null ? null : noonAt + Math.max(1, adjustment) * minute;
+    const duhaEnd = noonAt === null ? null : muftiyat ? instant(values.dhuhr) - 45 * minute : noonStart;
     const extras = {
       muftiyat,
       friday: new Date(utcMidnight).getUTCDay() === 5,
@@ -103,7 +104,7 @@ function createSchedule(profile, now) {
       sunriseClear: mark(noonAt !== null && sunriseClearAt < noonAt ? sunriseClearAt : null),
       noonStart: mark(noonStart),
       noonEnd: mark(noonEnd),
-      duhaEnd: mark(noonStart),
+      duhaEnd: mark(duhaEnd !== null && sunriseClearAt !== null && duhaEnd > sunriseClearAt ? duhaEnd : null),
       sunset: mark(sunsetAt),
       sunsetStart: mark(noonAt !== null && sunsetStartAt > noonAt ? sunsetStartAt : null),
       imsak: mark(instant(values.imsak)),

@@ -5,6 +5,7 @@ function supportedTraditions() { return traditions; }
 const guides = {
   ishraq: 'https://ramazan.muftyat.kz/ar/ramazan-minberi/ramazan-krim/',
   duha: 'https://dar-alifta.org/ar/fatwa/details/19998',
+  muftiyatDuha: 'https://www.muftyat.kz/ar/articles/islam-and-society/2017-10-24/18910-tayi-uayittyi-berekel-etetn-5-snnet/',
   awwabin: 'https://namaz.muftyat.kz/kk/kniga-namaza/?article=npil-namazdar',
   tahajjud: 'https://www.aliftaa.jo/en-fatwas/3498/Difference-between-Qiyam-alLayl-Tahajjud-and-Taraweeh-Prayer',
   witr: 'https://www.aliftaa.jo/en-fatwas/4311/DefaultEn.aspx',
@@ -71,7 +72,8 @@ function extraEntries(day, tradition, yearRoundTarawih) {
 
   const prayers = [
     { id: 'ishraq', start: sunriseClear, guide: guides.ishraq },
-    { id: 'duha', start: sunriseClear, end: duhaEnd, guide: guides.duha },
+    { id: 'duha', start: sunriseClear, end: duhaEnd,
+      guide: day.extras.muftiyat ? guides.muftiyatDuha : guides.duha },
     { id: 'awwabin', guide: guides.awwabin },
     { id: 'tahajjud', start: lastThird, guide: guides.tahajjud },
     { id: 'witr', guide: tradition === 'hanafi' ? guides.hanafiWitr : guides.witr,

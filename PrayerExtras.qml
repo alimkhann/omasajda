@@ -68,8 +68,9 @@ FocusScope {
           verticalPadding: Style.space(3)
           foreground: modelData.restricted === true ? Commons.Color.urgent : root.ink
           accent: foreground
-          bordered: activeCaution
-          selected: root.selectedId === modelData.id || activeCaution
+          bordered: activeCaution || (modelData.restricted === true && root.selectedId === modelData.id)
+          hasCursor: bordered
+          selected: modelData.restricted !== true && root.selectedId === modelData.id
           tooltipText: time ? root.strings.t("extraTooltip").arg(label).arg(time) : label
           onClicked: root.selectedId = root.selectedId === modelData.id ? "" : modelData.id
           Accessible.role: Accessible.Button
