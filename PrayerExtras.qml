@@ -15,7 +15,7 @@ FocusScope {
   signal exitRequested()
   readonly property var strings: widget.strings
   readonly property color ink: Commons.Color.popups.text
-  readonly property var entries: visible ? ExtraSchedule.extraEntries(day, widget.tradition, widget.yearRoundTarawih) : []
+  readonly property var entries: ExtraSchedule.extraEntries(day, widget.tradition, widget.yearRoundTarawih)
   property string selectedId: ""
   readonly property var selected: entries.find(entry => entry.id === selectedId)
 
@@ -25,6 +25,7 @@ FocusScope {
     else exitRequested()
   }
   onVisibleChanged: if (!visible) selectedId = ""
+  onDayChanged: selectedId = ""
 
   function focusFirst() {
     if (icons.count) icons.itemAt(0).forceActiveFocus()
@@ -32,11 +33,6 @@ FocusScope {
 
   function title(entry) {
     return strings.t("extra." + entry.id)
-  }
-
-  function timing(entry) {
-    if (!entry.start) return ""
-    return entry.end ? strings.t("extraRange").arg(entry.start.time).arg(entry.end.time) : entry.start.time
   }
 
   ColumnLayout {
@@ -55,9 +51,7 @@ FocusScope {
         delegate: Button {
           id: extraIcon
           required property var modelData
-          readonly property bool activeCaution: modelData.restricted === true &&
-            modelData.start.at <= root.widget.now && root.widget.now < modelData.end.at
-          readonly property string time: root.timing(modelData)
+          readonly property string time: root.widget.extraTiming(modelData)
           readonly property string label: root.title(modelData)
           width: Style.space(25)
           height: Style.space(29)
@@ -66,11 +60,10 @@ FocusScope {
           iconSize: Style.font.iconLarge
           horizontalPadding: Style.space(2)
           verticalPadding: Style.space(3)
-          foreground: modelData.restricted === true ? Commons.Color.urgent : root.ink
-          accent: foreground
-          bordered: activeCaution || (modelData.restricted === true && root.selectedId === modelData.id)
-          hasCursor: bordered
-          selected: modelData.restricted !== true && root.selectedId === modelData.id
+          foreground: root.ink
+          accent: Commons.Color.accent
+          selected: root.selectedId === modelData.id
+          active: root.widget.pinnedExtras.includes(modelData.id)
           tooltipText: time ? root.strings.t("extraTooltip").arg(label).arg(time) : label
           onClicked: root.selectedId = root.selectedId === modelData.id ? "" : modelData.id
           Accessible.role: Accessible.Button
@@ -81,52 +74,12 @@ FocusScope {
       }
     }
 
-    RowLayout {
+    PrayerExtraDetail {
       visible: !!root.selected
       Layout.fillWidth: true
-      spacing: Style.space(8)
-
-      ColumnLayout {
-        Layout.fillWidth: true
-        spacing: Style.space(3)
-
-        Text {
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
-          wrapMode: Text.WordWrap
-          color: root.selected && root.selected.restricted ? Commons.Color.urgent : root.ink
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          font.bold: true
-          text: {
-            if (!root.selected) return ""
-            const time = root.timing(root.selected)
-            return time ? root.strings.t("extraTooltip").arg(root.title(root.selected)).arg(time)
-              : root.title(root.selected)
-          }
-        }
-
-        Text {
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
-          wrapMode: Text.WordWrap
-          color: Util.alpha(root.ink, 0.72)
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-          text: root.selected ? root.strings.t("extraHint." + (root.selected.hint || root.selected.id)) : ""
-        }
-      }
-
-      Button {
-        text: root.strings.t("extraGuide")
-        foreground: root.ink
-        bordered: true
-        focusable: true
-        onClicked: if (root.selected) Qt.openUrlExternally(root.selected.guide)
-        Accessible.role: Accessible.Button
-        Accessible.name: root.selected ? root.strings.t("extraGuideFor").arg(root.title(root.selected)) : text
-        Accessible.onPressAction: if (root.selected) Qt.openUrlExternally(root.selected.guide)
-      }
+      widget: root.widget
+      item: root.selected
+      showTitle: true
     }
   }
 }

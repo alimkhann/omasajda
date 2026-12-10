@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { activeRestriction, extraEntries, restrictionsFor } from '../Extras.js';
+import { activeRestriction, extraEntries, restrictionsFor, rowPassed, timetableRows } from '../Extras.js';
 
 const script = fileURLToPath(new URL('../schedule.mjs', import.meta.url));
 const profile = {
@@ -62,4 +62,44 @@ test('shows Tarawih automatically on the nights in Muftiyat’s published Ramada
     assert.equal(ids(extraEntries(day, 'hanafi', false)).includes('tarawih'), expected, date);
     assert.equal(ids(extraEntries(day, 'jafari', false)).includes('ramadanNafila'), expected, date);
   }
+});
+
+test('shows solar cautions without pins and groups the physical sunrise window under the published cutoff', () => {
+  const rows = timetableRows(today, 'hanafi', []);
+  assert.deepEqual(ids(rows), ['fajr', 'sunrise', 'noonPause', 'dhuhr', 'asr', 'sunsetPause', 'maghrib', 'isha']);
+  const sunrise = rows.find(row => row.id === 'sunrise');
+  assert.equal(sunrise.kind, 'marker');
+  assert.equal(sunrise.time, '07:49');
+  assert.deepEqual([sunrise.detail.start.time, sunrise.detail.end.time], ['07:54', '08:39']);
+  assert.equal(timetableRows(today, 'jafari', []).find(row => row.id === 'sunrise').detail, undefined);
+  assert.ok(!ids(timetableRows(friday, 'shafii', [])).includes('noonPause'));
+});
+
+test('places pinned extras in time order and keeps unavailable and out-of-season items out of the table', () => {
+  const pins = ['witr', 'tarawih', 'tahajjud', 'ghufayla', 'imsak', 'duha'];
+  const rows = timetableRows(today, 'hanafi', pins);
+  assert.deepEqual(ids(rows), [
+    'imsak', 'fajr', 'sunrise', 'duha', 'noonPause', 'dhuhr', 'asr', 'sunsetPause',
+    'maghrib', 'isha', 'witr', 'tahajjud',
+  ]);
+  assert.equal(rows.find(row => row.id === 'imsak').kind, 'marker');
+  const witr = rows.find(row => row.id === 'witr');
+  assert.equal(witr.relative, 'afterIsha');
+  assert.equal(witr.time, undefined);
+  assert.equal(witr.until, friday.entries[0].at);
+  const ramadan = timetableRows(on('2027-02-07').days[1], 'hanafi', pins);
+  assert.deepEqual(ids(ramadan).slice(-4), ['isha', 'tarawih', 'witr', 'tahajjud']);
+});
+
+test('dims a passed row while keeping the current prayer and in-progress windows readable', () => {
+  const rows = timetableRows(today, 'hanafi', ['duha']);
+  const [fajr, sunrise, duha, noon] = rows;
+  const asr = rows.find(row => row.id === 'asr');
+  assert.equal(rowPassed(fajr, sunrise.at, null), true);
+  assert.equal(rowPassed(asr, asr.at + 1, asr), false);
+  assert.equal(rowPassed(asr, asr.at + 1, null), true);
+  assert.equal(rowPassed(duha, duha.at, null), false);
+  assert.equal(rowPassed(duha, duha.until, null), true);
+  assert.equal(rowPassed(noon, noon.at, null), false);
+  assert.equal(rowPassed(noon, noon.until, null), true);
 });

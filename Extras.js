@@ -82,11 +82,62 @@ function extraEntries(day, tradition, yearRoundTarawih) {
   if (ramadan || yearRoundTarawih) {
     prayers.push({ id: 'tarawih', hint: ramadan ? 'tarawih' : 'tarawihOffSeason', guide: guides.tarawih });
   }
-  return [
-    ...prayers,
-    ...markers,
-    ...restrictionsFor(day, tradition).map(item => Object.assign({ restricted: true }, item)),
-  ];
+  return [...prayers, ...markers];
 }
 
-if (typeof module !== 'undefined') module.exports = { supportedTraditions, activeRestriction, extraEntries, restrictionsFor };
+const markerIds = ['imsak', 'midnight'];
+const afterMaghrib = ['awwabin', 'maghribNafila', 'ghufayla', 'ramadanNafila'];
+const afterIsha = ['ishaNafila', 'tarawih', 'witr'];
+
+function timingLabel(id) {
+  if (afterMaghrib.includes(id)) return 'afterMaghrib';
+  if (afterIsha.includes(id)) return 'afterIsha';
+  if (id === 'jafariWitr') return 'withLayl';
+  return '';
+}
+
+function timetableRows(day, tradition, pinnedIds) {
+  if (!day) return [];
+  const cautions = restrictionsFor(day, tradition);
+  const sunriseCaution = cautions.find(item => item.id === 'sunrisePause');
+  const rows = day.entries.map(entry => Object.assign({}, entry, {
+    kind: entry.id === 'sunrise' ? 'marker' : 'prayer',
+    detail: entry.id === 'sunrise' ? sunriseCaution : undefined,
+    order: 0,
+  }));
+  for (const item of cautions) {
+    if (item === sunriseCaution) continue;
+    rows.push({ id: item.id, kind: 'caution', at: item.start.at, until: item.end.at, detail: item, order: 0 });
+  }
+
+  const maghrib = day.entries.find(entry => entry.id === 'maghrib')?.at;
+  const isha = day.entries.find(entry => entry.id === 'isha')?.at;
+  const { midnight, nextFajr, lastThird } = day.extras || {};
+  const available = extraEntries(day, tradition, false);
+  const nightEnd = nextFajr?.at;
+  for (const item of available) {
+    if (!pinnedIds.includes(item.id)) continue;
+    const id = item.id;
+    const relative = timingLabel(id);
+    const anchor = { afterMaghrib: maghrib, afterIsha: isha, withLayl: lastThird?.at }[relative];
+    const end = { awwabin: isha, maghribNafila: isha, ghufayla: isha, ishaNafila: midnight?.at,
+      witr: nightEnd, tarawih: nightEnd, tahajjud: nightEnd, layl: nightEnd, jafariWitr: nightEnd,
+      ramadanNafila: nightEnd }[id];
+    const order = id === 'tarawih' ? 1 : id === 'witr' ? 3 : 2;
+    rows.push({
+      id, kind: markerIds.includes(id) ? 'marker' : 'extra', relative, detail: item, order,
+      time: item.start?.time, at: item.start?.at ?? anchor, until: item.end?.at ?? end,
+    });
+  }
+  return rows.sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || a.order - b.order);
+}
+
+function rowPassed(row, now, current) {
+  const end = row.until ?? row.at;
+  return Number.isFinite(end) && end <= now &&
+    !(row.kind === 'prayer' && current?.id === row.id && current.at === row.at);
+}
+
+if (typeof module !== 'undefined') module.exports = {
+  supportedTraditions, activeRestriction, extraEntries, restrictionsFor, timingLabel, timetableRows, rowPassed,
+};

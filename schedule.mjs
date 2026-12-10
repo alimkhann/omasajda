@@ -116,6 +116,7 @@ function createSchedule(profile, now) {
     const today = days[i];
     const tomorrow = days[i + 1];
     const nextFajr = tomorrow.entries[0].at;
+    today.extras.nextFajr = mark(nextFajr);
     if (today.sunsetAt !== null && nextFajr !== null && nextFajr > today.sunsetAt) {
       const night = nextFajr - today.sunsetAt;
       today.extras.midnight = mark(today.sunsetAt + Math.round(night / (2 * minute)) * minute);

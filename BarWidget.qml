@@ -52,33 +52,37 @@ Ui.BarWidget {
   }
   readonly property bool showExtras: root.setting("showExtras", false) === true
   readonly property bool yearRoundTarawih: root.setting("yearRoundTarawih", false) === true
+  readonly property var pinnedExtras: {
+    const ids = root.setting("pinnedExtras", [])
+    return Array.isArray(ids) ? ids : []
+  }
   readonly property var solarRestriction: ExtraSchedule.activeRestriction(timetable, now, tradition)
   readonly property string restrictionCountdown: solarRestriction ? formatDuration(solarRestriction.end.at - now) : ""
   readonly property var prayerIcons: ({
     fajr: 0xF059C,
-    sunrise: 0xF059A,
+    sunrise: 0xF0150,
     dhuhr: 0xF0599,
     asr: 0xF1A78,
     maghrib: 0xF059B,
     isha: 0xF0594,
-    ishraq: 0xF059C,
-    duha: 0xF0599,
-    awwabin: 0xF059B,
-    tahajjud: 0xF0594,
-    witr: 0xF0F65,
+    ishraq: 0xF05A8,
+    duha: 0xF0AE2,
+    awwabin: 0xF05E2,
+    tahajjud: 0xF1A4D,
+    witr: 0xF0CA1,
     tarawih: 0xF1827,
-    maghribNafila: 0xF059B,
-    ghufayla: 0xF0F31,
-    ishaNafila: 0xF0F67,
-    layl: 0xF0594,
-    jafariWitr: 0xF0F65,
+    maghribNafila: 0xF05E2,
+    ghufayla: 0xF17D0,
+    ishaNafila: 0xF04D2,
+    layl: 0xF0979,
+    jafariWitr: 0xF0CA1,
     ramadanNafila: 0xF0AE3,
-    imsak: 0xF01AB,
-    midnight: 0xF0150,
-    sunrisePause: 0xF059C,
-    noonPause: 0xF0F37,
-    sunsetPause: 0xF059B,
-    caution: 0xF073A
+    imsak: 0xF0151,
+    midnight: 0xF1456,
+    caution: 0xF073A,
+    setup: 0xF1827,
+    expand: 0xF0140,
+    collapse: 0xF0143
   })
   readonly property string countdown: next ? formatDuration(next.entry.at - now) : ""
   readonly property string compactCountdown: next ? formatDuration(next.entry.at - now, true) : ""
@@ -99,6 +103,21 @@ Ui.BarWidget {
   function barPrayerLabel(entry) {
     if (barDisplay === "icons") return prayerIcon(entry.id)
     return translations.t((barDisplay === "short" ? "prayerShort." : "prayer.") + entry.id)
+  }
+
+  function extraTiming(item) {
+    if (item.start && item.end) return translations.t("extraRange").arg(item.start.time).arg(item.end.time)
+    const relative = ExtraSchedule.timingLabel(item.id)
+    if (relative) return translations.t(relative)
+    if (!item.start) return ""
+    if (item.id === "tahajjud" || item.id === "layl") return translations.t("extraFrom").arg(item.start.time)
+    return item.start.time
+  }
+
+  function toggleExtraPin(id) {
+    saveSetting("pinnedExtras", pinnedExtras.includes(id)
+      ? pinnedExtras.filter(value => value !== id)
+      : pinnedExtras.concat(id))
   }
 
   function formatDuration(milliseconds, compact) {
@@ -330,27 +349,29 @@ Ui.BarWidget {
       BarLabel {
         visible: button.caution
         text: root.prayerIcon("caution")
-        color: button.activeColor
+        color: Commons.Color.urgent
         font.pixelSize: Style.font.icon
       }
 
       BarLabel {
         visible: button.caution && !root.vertical
         text: root.restrictionCountdown
-        color: button.activeColor
+        color: Commons.Color.urgent
         font.bold: true
       }
 
       BarLabel {
-        visible: !button.caution && (!button.leadingPrayer || !button.useIcons)
-        text: "☾"
+        visible: !button.caution && !button.leadingPrayer
+        text: root.prayerIcon("setup")
+        font.pixelSize: Style.font.icon
       }
 
       BarLabel {
-        visible: !button.caution && !!button.leadingPrayer && (!root.vertical || button.useIcons)
-        text: button.leadingPrayer ? root.barPrayerLabel(button.leadingPrayer) : ""
+        visible: !button.caution && !!button.leadingPrayer
+        text: !button.leadingPrayer ? "" : root.vertical ? root.prayerIcon(button.leadingPrayer.id)
+          : root.barPrayerLabel(button.leadingPrayer)
         font.bold: !!root.current && !button.useIcons
-        font.pixelSize: button.useIcons ? Style.font.icon : button.fontSize
+        font.pixelSize: button.useIcons || root.vertical ? Style.font.icon : button.fontSize
       }
 
       BarLabel {

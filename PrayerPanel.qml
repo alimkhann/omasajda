@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "Extras.js" as ExtraSchedule
 
 PanelKeyCatcher {
   id: root
@@ -18,16 +19,21 @@ PanelKeyCatcher {
   readonly property bool editing: widget.settingsOpen
   readonly property Item initialFocus: editing && settingsLoader.item ? settingsLoader.item.initialFocus : root
   property int footerFocus: 0
+  property string openTableDetail: ""
+  readonly property var tableRows: ExtraSchedule.timetableRows(selectedDay, widget.tradition, widget.pinnedExtras)
   readonly property color ink: Commons.Color.popups.text
   readonly property color muted: Util.alpha(ink, 0.72)
+  readonly property color faded: Util.alpha(ink, 0.58)
   readonly property color accent: Style.selectedStateColor(ink, Commons.Color.accent)
 
   implicitHeight: editing ? (settingsLoader.item ? settingsLoader.item.implicitHeight : 0) : stack.implicitHeight
-  blocked: editing || extraPanel.activeFocus
+  blocked: editing || extraPanel.activeFocus || table.activeFocus
+  onSelectedDayChanged: openTableDetail = ""
   onEditingChanged: Qt.callLater(function() { root.initialFocus.forceActiveFocus() })
   onCloseRequested: widget.close()
   onTabRequested: direction => {
     if (direction > 0 && extraPanel.visible) extraPanel.focusFirst()
+    else if (direction > 0 && table.focusFirst()) return
     else widget.bar.switchPanelFrom(widget, direction)
   }
   onActiveFocusChanged: if (!activeFocus) footerFocus = 0
@@ -246,53 +252,172 @@ PanelKeyCatcher {
         }
       }
 
-      ColumnLayout {
+      FocusScope {
+        id: table
         Layout.fillWidth: true
         visible: root.selectedDay !== null
-        spacing: Style.space(2)
+        implicitHeight: rows.implicitHeight
+        Keys.onEscapePressed: {
+          root.openTableDetail = ""
+          root.forceActiveFocus()
+        }
 
-        Repeater {
-          model: root.selectedDay ? root.selectedDay.entries : []
+        function focusFirst() {
+          const index = root.tableRows.findIndex(row => !!row.detail)
+          const first = index < 0 ? null : rowRepeater.itemAt(index)
+          if (!first) return false
+          first.disclosure.forceActiveFocus()
+          return true
+        }
 
-          delegate: Rectangle {
-            id: prayerRow
-            required property var modelData
-            readonly property bool upcoming: !!root.next && modelData.at === root.next.entry.at &&
-              modelData.id === root.next.entry.id
-            readonly property color rowColor: upcoming ? root.accent
-              : modelData.id === "sunrise" ? root.muted : root.ink
-            Layout.fillWidth: true
-            implicitHeight: Math.max(Style.space(25), entry.implicitHeight + Style.space(6))
-            radius: Style.cornerRadius
-            color: upcoming ? Util.alpha(root.accent, 0.09) : "transparent"
+        ColumnLayout {
+          id: rows
+          width: parent.width
+          spacing: Style.space(2)
 
-            RowLayout {
-              id: entry
-              anchors.fill: parent
-              anchors.leftMargin: Style.space(9)
-              anchors.rightMargin: Style.space(9)
-              spacing: Style.space(9)
+          Repeater {
+            id: rowRepeater
+            model: root.tableRows
 
-              PanelText {
-                Layout.preferredWidth: Style.space(19)
-                horizontalAlignment: Text.AlignHCenter
-                text: root.widget.prayerIcon(prayerRow.modelData.id)
-                color: prayerRow.upcoming ? root.accent : root.muted
-                Accessible.ignored: true
+            delegate: ColumnLayout {
+              id: prayerRow
+              required property var modelData
+              readonly property var detail: modelData.detail
+              readonly property bool expanded: !!detail && root.openTableDetail === modelData.id
+              readonly property bool passed: ExtraSchedule.rowPassed(modelData, root.widget.now, root.current)
+              readonly property bool caution: modelData.kind === "caution"
+              readonly property bool sunriseCaution: modelData.id === "sunrise" && !!detail
+              readonly property bool upcoming: !!root.next && modelData.at === root.next.entry.at &&
+                modelData.id === root.next.entry.id
+              readonly property bool current: !!root.current && modelData.at === root.current.at &&
+                modelData.id === root.current.id
+              readonly property color warningInk: Commons.Color.urgent
+              readonly property color fadedWarning: Util.alpha(warningInk, 0.65)
+              readonly property color rowInk: passed ? root.faded : caution ? warningInk
+                : upcoming ? root.accent : modelData.kind === "marker" ? root.muted : root.ink
+              readonly property string name: modelData.kind === "prayer" || modelData.id === "sunrise"
+                ? root.widget.prayerName(modelData) : root.strings.t("extra." + modelData.id)
+              readonly property string time: {
+                if (modelData.id === "sunrise" || !detail)
+                  return modelData.time || root.strings.t("timeUnavailable")
+                return root.widget.extraTiming(detail) || root.strings.t("timeUnavailable")
               }
+              readonly property alias disclosure: rowButton
+              Layout.fillWidth: true
+              spacing: Style.space(5)
 
-              PanelText {
+              Rectangle {
                 Layout.fillWidth: true
-                text: root.widget.prayerName(prayerRow.modelData)
-                elide: Text.ElideRight
-                color: prayerRow.rowColor
-                font.bold: prayerRow.upcoming
+                implicitHeight: Math.max(Style.space(25), entry.implicitHeight + Style.space(6))
+                radius: Style.cornerRadius
+                color: prayerRow.upcoming ? Util.alpha(root.accent, 0.09) : "transparent"
+
+                Button {
+                  id: rowButton
+                  anchors.fill: parent
+                  visible: !!prayerRow.detail
+                  focusable: visible
+                  foreground: root.ink
+                  selected: prayerRow.expanded
+                  onClicked: root.openTableDetail = prayerRow.expanded ? "" : prayerRow.modelData.id
+                  Accessible.role: Accessible.Button
+                  Accessible.name: root.strings.t("extraDetails").arg(prayerRow.name)
+                  Accessible.description: prayerRow.sunriseCaution
+                    ? root.strings.t("extraTooltip").arg(prayerRow.time).arg(root.widget.extraTiming(prayerRow.detail))
+                    : prayerRow.time
+                  Accessible.onPressAction: clicked()
+                }
+
+                ColumnLayout {
+                  id: entry
+                  anchors.fill: parent
+                  anchors.margins: Style.space(3)
+                  anchors.leftMargin: Style.space(9)
+                  anchors.rightMargin: Style.space(5)
+                  spacing: Style.space(2)
+
+                  RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Style.space(8)
+
+                    PanelText {
+                      Layout.preferredWidth: Style.space(17)
+                      horizontalAlignment: Text.AlignHCenter
+                      text: root.widget.prayerIcon(prayerRow.caution ? "caution" : prayerRow.modelData.id)
+                      color: prayerRow.caution && prayerRow.passed ? prayerRow.fadedWarning : prayerRow.rowInk
+                      Accessible.ignored: true
+                    }
+
+                    PanelText {
+                      Layout.fillWidth: true
+                      text: prayerRow.name
+                      elide: Text.ElideRight
+                      color: prayerRow.rowInk
+                      font.bold: prayerRow.upcoming || prayerRow.current
+                    }
+
+                    PanelText {
+                      text: prayerRow.time
+                      color: prayerRow.rowInk
+                      font.pixelSize: prayerRow.modelData.relative ? Style.font.bodySmall : Style.font.body
+                      font.bold: prayerRow.upcoming
+                    }
+
+                    PanelText {
+                      Layout.preferredWidth: Style.space(12)
+                      horizontalAlignment: Text.AlignHCenter
+                      text: prayerRow.detail ? root.widget.prayerIcon(prayerRow.expanded ? "collapse" : "expand") : ""
+                      color: prayerRow.rowInk
+                      Accessible.ignored: true
+                    }
+                  }
+
+                  RowLayout {
+                    id: sunriseWindow
+                    visible: prayerRow.sunriseCaution
+                    Layout.fillWidth: true
+                    Layout.rightMargin: Style.space(20)
+                    spacing: Style.space(8)
+
+                    PanelText {
+                      Layout.preferredWidth: Style.space(17)
+                      horizontalAlignment: Text.AlignHCenter
+                      text: root.widget.prayerIcon("caution")
+                      color: sunriseWindow.passed ? prayerRow.fadedWarning : prayerRow.warningInk
+                      Accessible.ignored: true
+                    }
+
+                    readonly property bool passed: !prayerRow.sunriseCaution || prayerRow.detail.end.at <= root.widget.now
+                    readonly property color cautionInk: passed ? root.faded : prayerRow.warningInk
+
+                    PanelText {
+                      Layout.fillWidth: true
+                      text: root.strings.t("sunriseCautionLabel")
+                      font.pixelSize: Style.font.bodySmall
+                      color: sunriseWindow.cautionInk
+                    }
+
+                    PanelText {
+                      text: prayerRow.sunriseCaution ? root.widget.extraTiming(prayerRow.detail) : ""
+                      font.pixelSize: Style.font.bodySmall
+                      color: sunriseWindow.cautionInk
+                    }
+                  }
+                }
               }
 
-              PanelText {
-                text: prayerRow.modelData.time || root.strings.t("timeUnavailable")
-                color: prayerRow.rowColor
-                font.bold: prayerRow.upcoming
+              Loader {
+                active: prayerRow.expanded
+                visible: active
+                Layout.fillWidth: true
+                Layout.leftMargin: Style.space(34)
+                Layout.rightMargin: Style.space(9)
+                Layout.bottomMargin: active ? Style.space(6) : 0
+                sourceComponent: PrayerExtraDetail {
+                  widget: root.widget
+                  item: prayerRow.detail
+                  caution: prayerRow.caution || prayerRow.sunriseCaution
+                }
               }
             }
           }

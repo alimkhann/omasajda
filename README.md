@@ -1,6 +1,6 @@
 # OmaSajda
 
-Islamic prayer times for the Omarchy bar. The bar shows the current prayer and adds the next prayer with a countdown when it is less than 30 minutes away. Between prayer windows, the bar shows the next prayer. Choose Full names, Short names, or Icons under Settings → Bar display. Click the crescent for exact times and today's or tomorrow's timetable. The timetable is calculated offline.
+Islamic prayer times for the Omarchy bar. The bar shows the current prayer and adds the next prayer with a countdown when it is less than 30 minutes away. Between prayer windows, the bar shows the next prayer. Choose Full names, Short names, or Icons under Settings → Bar display. Click the widget for exact times and today's or tomorrow's timetable. The timetable is calculated offline.
 
 ![OmaSajda showing a timetable in its Omarchy popover](preview.png)
 
@@ -12,15 +12,15 @@ OmaSajda needs Node.js 18 or later and curl for city search or automatic locatio
 omarchy plugin add https://github.com/alimkhann/omasajda.git --enable
 ```
 
-Click the crescent and choose your city. Use Left and Right to switch days, Down then Enter to open Settings, Tab to move between controls in Settings, and Esc to go back or close the popover. Sunrise is shown in the timetable and the countdown tracks the five daily prayers.
+Click the widget and choose your city. Use Left and Right to switch days, Down then Enter to open Settings, Tab to move between controls, and Esc to go back or close the popover. Past rows dim as their times pass. The countdown tracks the five daily prayers.
 
 ## Extra prayers and solar cautions
 
-Hover over the timetable and turn on **Extras** to reveal the icons below it. Press Up then Enter to toggle Extras from the keyboard, then Tab to reach the icons. Hover for the name and time. Select an icon for its explanation and a link to the guide. Extras are off on a fresh install.
+Hover over the timetable and turn on **Extras** to reveal the icons below it. Press Up then Enter to toggle Extras from the keyboard, then Tab to reach the icons. Hover for the name and time. Expand an icon for its guide and **Add to table**. Pinned entries stay in the timetable when Extras is closed. Select a pinned row to open its guide or remove it.
 
-Under **Settings → Extras tradition**, choose shared Sunni guidance, Hanafi, Maliki, Shafi‘i, Hanbali, or Twelver Ja‘fari following Sistani. Choose the main timetable’s calculation method separately. Overnight markers use the selected timetable’s Fajr. [Sunni solar cautions](https://dar-alifta.org/en/fatwa/details/6454/disliked-prayer-times) · [Sistani’s prayer guide](https://www.sistani.org/english/book/26890/8501/)
+Under **Settings → Extras and cautions**, choose shared Sunni guidance, Hanafi, Maliki, Shafi‘i, Hanbali, or Twelver Ja‘fari following Sistani. The setting controls the extras and solar cautions. Choose the main timetable’s calculation method separately. Overnight markers use the selected timetable’s Fajr. [Sunni solar cautions](https://dar-alifta.org/en/fatwa/details/6454/disliked-prayer-times) · [Sistani’s notes on voluntary prayer times](https://www.sistani.org/arabic/book/23/1867/)
 
-The red countdown marks an estimated solar caution for unrestricted voluntary prayer. Kazakhstan’s Muftiyat method uses the conservative end of its 40–45 minute horizon guidance, and the other methods estimate the horizon windows using solar elevation. The guide covers exceptions and restrictions that depend on when you actually prayed. [Muftiyat’s guide](https://namaz.muftyat.kz/kk/kniga-namaza/?article=namaz-uakyty)
+Applicable solar cautions appear in the timetable by default, with a red countdown in the bar while one is active. The sunrise row pairs the published time with the caution window, which begins at estimated physical sunrise. The Muftiyat timetable can list an earlier Sunrise cutoff. Kazakhstan’s Muftiyat method uses the conservative end of its 40–45 minute horizon guidance, and the other methods estimate the horizon windows using solar elevation. Open a caution for guidance on unrestricted voluntary prayer and school-specific exceptions. [Muftiyat’s guide](https://namaz.muftyat.kz/kk/kniga-namaza/?article=namaz-uakyty)
 
 Tarawih appears in Sunni Extras on Ramadan nights. The Muftiyat method uses Kazakhstan’s published dates for 2026 and 2027. Other dates use an offline calendar estimate. **Show Tarawih guide year-round** lets you open its instructions outside Ramadan. The local moon-sighting calendar can differ. Ja‘fari Extras show the individual Ramadan nawafil instead. [Muftiyat’s 2027 calendar](https://www.muftyat.kz/kk/holiday/dini-kunder-kestesi/2026-10-16/48888-2027-zhyildyi-dni-kunder-kestes-bektld/) · [Muftiyat on Tarawih](https://ramazan.muftyat.kz/kk/tarauikh-namazy/tarauikh-namazdyn-uakyty/) · [Ja‘fari Ramadan nawafil](https://www.sistani.org/arabic/book/23/1930/)
 
