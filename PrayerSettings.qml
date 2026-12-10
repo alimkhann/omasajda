@@ -168,7 +168,7 @@ FocusScope {
         IconControl {
           id: repository
           glyph: String.fromCodePoint(0xF02A4)
-          property real labelWidth: hot || activeFocus ? starHint.implicitWidth + Style.space(6) : 0
+          property real labelWidth: hot || activeFocus ? starMetrics.advanceWidth + Style.space(6) : 0
           Layout.preferredWidth: buttonSize + labelWidth
           clip: true
           onClicked: Qt.openUrlExternally("https://github.com/alimkhann/omasajda")
@@ -180,6 +180,12 @@ FocusScope {
             NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
           }
 
+          TextMetrics {
+            id: starMetrics
+            text: starHint.text
+            font: starHint.font
+          }
+
           Caption {
             id: starHint
             anchors.left: parent.left
@@ -187,6 +193,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, repository.labelWidth - Style.space(6))
             visible: width > 0
+            wrapMode: Text.NoWrap
             elide: Text.ElideRight
             text: root.strings.t("starOnGithub")
             color: root.ink

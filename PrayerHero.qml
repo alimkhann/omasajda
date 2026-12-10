@@ -99,6 +99,7 @@ FocusScope {
       readonly property var entry: root.next ? root.next.entry : null
       readonly property string nextLabel: root.strings.t(root.next && root.next.tomorrow ? "nextTomorrow" : "next")
       readonly property string prayerLabel: entry ? root.widget.prayerName(entry) : ""
+      readonly property int companionCount: root.widget.nextCompanions.length
       readonly property string timing: {
         if (!entry) return ""
         if (!root.showScheduledTime || !root.canToggle) return root.strings.t("inDuration").arg(root.widget.countdown)
@@ -200,6 +201,13 @@ FocusScope {
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: Style.font.body
             font.bold: true
+          }
+
+          HeroText {
+            visible: nextControl.companionCount > 0
+            text: "+" + Commons.I18n.formatNumber(nextControl.companionCount)
+            color: root.accent
+            font.pixelSize: Style.font.bodySmall
           }
         }
 
