@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
@@ -276,7 +277,7 @@ PanelKeyCatcher {
           const index = root.tableRows.findIndex(row => !!row.detail)
           const first = index < 0 ? null : rowRepeater.itemAt(index)
           if (!first) return false
-          first.disclosure.forceActiveFocus()
+          first.disclosure.forceActiveFocus(Qt.TabFocusReason)
           return true
         }
 
@@ -341,13 +342,14 @@ PanelKeyCatcher {
                     !(prayerRow.modelData.id === "sunrise" && prayerRow.modelData.sunriseGroup)
                 }
 
-                Button {
+                Controls.AbstractButton {
                   id: rowButton
                   anchors.fill: parent
                   visible: !!prayerRow.detail
-                  focusable: visible
-                  foreground: root.ink
-                  selected: prayerRow.expanded
+                  focusPolicy: Qt.TabFocus
+                  hoverEnabled: true
+                  Keys.onReturnPressed: clicked()
+                  Keys.onEnterPressed: clicked()
                   onClicked: {
                     if (!prayerRow.expanded) extraPanel.selectedId = ""
                     root.openTableDetail = prayerRow.expanded ? "" : prayerRow.modelData.id
@@ -356,6 +358,13 @@ PanelKeyCatcher {
                   Accessible.name: root.strings.t("extraDetails").arg(prayerRow.name)
                   Accessible.description: root.strings.t("extraTooltip").arg(prayerRow.meaning).arg(prayerRow.time)
                   Accessible.onPressAction: clicked()
+
+                  background: Rectangle {
+                    color: rowButton.hovered || rowButton.visualFocus || prayerRow.expanded
+                      ? Util.alpha(root.ink, 0.075) : "transparent"
+                    border.width: rowButton.visualFocus ? 1 : 0
+                    border.color: root.accent
+                  }
                 }
 
                 RowLayout {
@@ -395,19 +404,38 @@ PanelKeyCatcher {
                     }
                   }
 
-                  PanelText {
-                    text: prayerRow.time
-                    color: prayerRow.rowInk
-                    font.pixelSize: prayerRow.caution || prayerRow.modelData.relative ? Style.font.bodySmall : Style.font.body
-                    font.bold: prayerRow.upcoming
-                  }
+                  RowLayout {
+                    spacing: 0
 
-                  PanelText {
-                    Layout.preferredWidth: Style.space(12)
-                    horizontalAlignment: Text.AlignHCenter
-                    text: prayerRow.detail ? root.widget.prayerIcon(prayerRow.expanded ? "collapse" : "expand") : ""
-                    color: prayerRow.rowInk
-                    Accessible.ignored: true
+                    PanelText {
+                      text: prayerRow.time
+                      color: prayerRow.rowInk
+                      font.pixelSize: prayerRow.caution || prayerRow.modelData.relative ? Style.font.bodySmall : Style.font.body
+                      font.bold: prayerRow.upcoming
+                    }
+
+                    Item {
+                      implicitWidth: rowButton.hovered || rowButton.visualFocus ? Style.space(16) : 0
+                      implicitHeight: chevron.implicitHeight
+                      clip: true
+
+                      Behavior on implicitWidth {
+                        NumberAnimation {
+                          duration: Style.duration(110)
+                          easing.type: Easing.Bezier
+                          easing.bezierCurve: Style.easeOut
+                        }
+                      }
+
+                      PanelText {
+                        id: chevron
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.widget.prayerIcon(prayerRow.expanded ? "collapse" : "expand")
+                        color: prayerRow.rowInk
+                        Accessible.ignored: true
+                      }
+                    }
                   }
                 }
               }
