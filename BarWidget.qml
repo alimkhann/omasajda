@@ -45,10 +45,10 @@ Ui.BarWidget {
   }
   readonly property var prayerIcons: ({
     fajr: 0xF059C,
-    sunrise: 0xF059B,
+    sunrise: 0xF059A,
     dhuhr: 0xF0599,
     asr: 0xF1A78,
-    maghrib: 0xF059D,
+    maghrib: 0xF059B,
     isha: 0xF0594
   })
   readonly property string countdown: next ? formatDuration(next.entry.at - now) : ""
