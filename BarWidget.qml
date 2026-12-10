@@ -120,8 +120,11 @@ Ui.BarWidget {
   }
 
   function extraTiming(item) {
-    if (item.start && item.end)
-      return translations.t("extraRange").arg(clockTime(item.start.time)).arg(clockTime(item.end.time))
+    if (item.start && item.end) {
+      const locale = Qt.locale(Commons.I18n.formatLocale)
+      const range = Schedule.clockRange(item.start.time, item.end.time, timeFormat, locale.amText, locale.pmText)
+      return translations.t("extraRange").arg(range[0]).arg(range[1])
+    }
     const relative = ExtraSchedule.timingLabel(item.id)
     if (relative) return translations.t(relative)
     if (!item.start) return ""

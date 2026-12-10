@@ -59,6 +59,7 @@ FocusScope {
 
           delegate: Controls.AbstractButton {
             id: tab
+            required property int index
             required property var modelData
             readonly property bool selected: root.selectedId === modelData.id
             readonly property bool pinned: root.widget.pinnedExtras.includes(modelData.id)
@@ -71,6 +72,8 @@ FocusScope {
             implicitHeight: Style.space(30)
             focusPolicy: Qt.TabFocus
             hoverEnabled: true
+            KeyNavigation.left: index > 0 ? tabs.itemAt(index - 1) : null
+            KeyNavigation.right: index + 1 < tabs.count ? tabs.itemAt(index + 1) : null
             onClicked: root.selectedId = selected ? "" : modelData.id
             Keys.onReturnPressed: clicked()
             Keys.onEnterPressed: clicked()

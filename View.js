@@ -40,7 +40,15 @@ function clockLabel(time, mode, am, pm) {
   if (!time || mode !== '12h') return time || '';
   const hour = Number(time.slice(0, 2));
   const period = hour < 12 ? am : pm;
-  return (hour % 12 || 12) + time.slice(2) + ' ' + period;
+  return (hour % 12 || 12) + time.slice(2) + (period ? ' ' + period : '');
+}
+
+function clockRange(start, end, mode, am, pm) {
+  const samePeriod = (Number(start.slice(0, 2)) < 12) === (Number(end.slice(0, 2)) < 12);
+  return [
+    clockLabel(start, mode, samePeriod ? '' : am, samePeriod ? '' : pm),
+    clockLabel(end, mode, am, pm),
+  ];
 }
 
 function savedCity(raw) {
@@ -96,4 +104,4 @@ function cityResults(text) {
   return results;
 }
 
-if (typeof module !== 'undefined') module.exports = { viewAt, clockLabel, networkProfile, cityResults, savedCity };
+if (typeof module !== 'undefined') module.exports = { viewAt, clockLabel, clockRange, networkProfile, cityResults, savedCity };

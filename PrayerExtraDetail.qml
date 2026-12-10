@@ -65,6 +65,7 @@ ColumnLayout {
           const time = root.item ? root.widget.extraTiming(root.item) : ""
           return time ? root.strings.t("extraTooltip").arg(root.meaning).arg(time) : root.meaning
         }
+        font.pixelSize: root.showTitle ? Style.font.caption : Style.font.bodySmall
       }
     }
 

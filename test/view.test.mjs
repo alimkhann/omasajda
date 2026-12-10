@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { cityResults, clockLabel, networkProfile, savedCity, viewAt } from '../View.js';
+import { cityResults, clockLabel, clockRange, networkProfile, savedCity, viewAt } from '../View.js';
 
 test('formats noon, midnight and afternoon while keeping the default 24-hour time', () => {
   assert.equal(clockLabel('00:02', '12h', 'AM', 'PM'), '12:02 AM');
@@ -9,6 +9,8 @@ test('formats noon, midnight and afternoon while keeping the default 24-hour tim
   assert.equal(clockLabel('06:10', '12h', 'AM', 'PM'), '6:10 AM');
   assert.equal(clockLabel('17:33', '24h', 'AM', 'PM'), '17:33');
   assert.equal(clockLabel(null, '12h', 'AM', 'PM'), '');
+  assert.deepEqual(clockRange('07:54', '08:39', '12h', 'AM', 'PM'), ['7:54', '8:39 AM']);
+  assert.deepEqual(clockRange('11:58', '12:03', '12h', 'AM', 'PM'), ['11:58 AM', '12:03 PM']);
 });
 
 const at = time => Date.parse(time);

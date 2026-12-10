@@ -327,7 +327,7 @@ PanelKeyCatcher {
 
               Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: Math.max(Style.space(34), entry.implicitHeight + Style.space(8))
+                implicitHeight: Math.max(Style.space(32), entry.implicitHeight + Style.space(6))
                 color: prayerRow.upcoming ? Util.alpha(root.accent, 0.12)
                   : prayerRow.activeCaution ? Util.alpha(prayerRow.warningInk, 0.10)
                   : prayerRow.modelData.sunriseGroup ? Util.alpha(root.ink, 0.04) : "transparent"
@@ -361,7 +361,7 @@ PanelKeyCatcher {
                 RowLayout {
                   id: entry
                   anchors.fill: parent
-                  anchors.margins: Style.space(4)
+                  anchors.margins: Style.space(3)
                   anchors.leftMargin: Style.space(9)
                   anchors.rightMargin: Style.space(7)
                   spacing: Style.space(8)
@@ -389,7 +389,7 @@ PanelKeyCatcher {
                       visible: prayerRow.meaning !== ""
                       Layout.fillWidth: true
                       text: prayerRow.meaning
-                      font.pixelSize: Style.font.bodySmall
+                      font.pixelSize: Style.font.caption
                       elide: Text.ElideRight
                       color: prayerRow.passed ? root.faded : root.muted
                     }
