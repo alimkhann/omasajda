@@ -84,9 +84,29 @@ FocusScope {
             Accessible.description: description
             Accessible.selected: selected
             Accessible.onPressAction: clicked()
-            Controls.ToolTip.delay: 400
-            Controls.ToolTip.visible: hovered && !selected
-            Controls.ToolTip.text: root.strings.t("extraTooltip").arg(label).arg(description)
+
+            Controls.ToolTip {
+              id: tabTooltip
+              delay: 400
+              visible: tab.hovered && !tab.selected
+              text: root.strings.t("extraTooltip").arg(tab.label).arg(tab.description)
+              width: Math.min(implicitWidth, root.width)
+              padding: Style.space(6)
+
+              background: Rectangle {
+                color: Commons.Color.tooltip.background
+                border.color: Commons.Color.tooltip.border
+              }
+
+              contentItem: Text {
+                text: tabTooltip.text
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+                color: Commons.Color.tooltip.text
+              }
+            }
 
             background: Rectangle {
               color: tab.selected ? root.selectedColor : tab.hovered ? root.railColor : "transparent"
