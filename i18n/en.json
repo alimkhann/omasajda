@@ -66,8 +66,6 @@
   "showScheduledTime": "Show scheduled time",
   "showCountdown": "Show countdown",
   "nextWithPins": "Also coming up: %1",
-  "nextIn": "Next in %1",
-  "prayerAt": "%1 · %2",
   "barIn": "in %1",
   "barCurrent": "%1 now",
   "barUpcoming": "%1 in %2",
