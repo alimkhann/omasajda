@@ -68,11 +68,12 @@ function createSchedule(profile, now) {
     const values = calculate.getTimes(solarDate.split('-').map(Number),
       [profile.latitude, profile.longitude], 0, 0, 'Float');
     const solarMidnight = Date.parse(solarDate);
+    const instant = id => Number.isFinite(values[id]) ? solarMidnight + Math.round(values[id] * 60) * minute : null;
     const entries = prayers.map(id => {
-      const at = Number.isFinite(values[id]) ? solarMidnight + Math.round(values[id] * 60) * minute : null;
+      const at = instant(id);
       return { id, at, time: at === null ? null : timeFormat.format(at) };
     });
-    return { date, startsAt, entries };
+    return { date, startsAt, sunsetAt: instant('sunset'), entries };
   });
 
   return { profile, days };

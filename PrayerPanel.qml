@@ -13,6 +13,7 @@ PanelKeyCatcher {
   readonly property var strings: widget.strings
   readonly property var selectedDay: widget.showTomorrow ? widget.view.tomorrow : widget.view.today
   readonly property var profile: widget.timetable ? widget.timetable.profile : null
+  readonly property var current: widget.current
   readonly property var next: widget.next
   readonly property bool editing: widget.settingsOpen
   readonly property Item initialFocus: editing && settingsLoader.item ? settingsLoader.item.initialFocus : root
@@ -34,14 +35,6 @@ PanelKeyCatcher {
   onActivateRequested: {
     if (settingsFocused || !widget.hasLocation) widget.settingsOpen = true
     else if (widget.failed) widget.refresh()
-  }
-
-  function countdown() {
-    const remaining = Math.ceil((next.entry.at - widget.now) / 60000)
-    const hours = Math.floor(remaining / 60)
-    return hours > 0
-      ? strings.t("inHours").arg(Commons.I18n.formatNumber(hours)).arg(Commons.I18n.formatNumber(remaining % 60))
-      : strings.t("inMinutes").arg(Commons.I18n.formatNumber(remaining))
   }
 
   component PanelText: Text {
@@ -93,7 +86,7 @@ PanelKeyCatcher {
       }
 
       Rectangle {
-        visible: root.next !== null
+        visible: !!(root.current || root.next)
         Layout.fillWidth: true
         implicitHeight: hero.implicitHeight + Style.space(22)
         radius: Style.cornerRadius
@@ -109,7 +102,8 @@ PanelKeyCatcher {
 
           PanelText {
             Layout.fillWidth: true
-            text: root.strings.t(root.next && root.next.tomorrow ? "nextTomorrow" : "next")
+            text: root.strings.t(root.current ? "currentPrayer"
+              : root.next && root.next.tomorrow ? "nextTomorrow" : "next")
             font.pixelSize: Style.font.bodySmall
             color: root.muted
             elide: Text.ElideRight
@@ -117,7 +111,7 @@ PanelKeyCatcher {
 
           PanelText {
             Layout.alignment: Qt.AlignRight
-            text: root.next ? root.countdown() : ""
+            text: root.next ? root.strings.t(root.current ? "nextIn" : "inDuration").arg(root.widget.countdown) : ""
             font.pixelSize: Style.font.bodySmall
             font.bold: true
             color: root.accent
@@ -125,7 +119,8 @@ PanelKeyCatcher {
 
           PanelText {
             Layout.fillWidth: true
-            text: root.next ? root.strings.t("prayer." + root.next.entry.id) : ""
+            text: root.current ? root.widget.prayerName(root.current)
+              : root.next ? root.widget.prayerName(root.next.entry) : ""
             elide: Text.ElideRight
             font.pixelSize: Style.font.display
             font.bold: true
@@ -133,8 +128,10 @@ PanelKeyCatcher {
 
           PanelText {
             Layout.alignment: Qt.AlignRight
-            text: root.next ? root.next.entry.time : ""
-            font.pixelSize: Style.font.display
+            text: !root.next ? "" : root.current
+              ? root.strings.t("prayerAt").arg(root.widget.prayerName(root.next.entry)).arg(root.next.entry.time)
+              : root.next.entry.time
+            font.pixelSize: root.current ? Style.font.title : Style.font.display
             font.bold: true
           }
         }

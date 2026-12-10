@@ -5,24 +5,31 @@ import { cityResults, networkProfile, savedCity, viewAt } from '../View.js';
 const at = time => Date.parse(time);
 const today = at('2026-12-04T00:00+05:00');
 const tomorrow = at('2026-12-05T00:00+05:00');
+const morning = { id: 'fajr', at: at('2026-12-04T06:04+05:00') };
 const sunrise = { id: 'sunrise', at: at('2026-12-04T07:04+05:00') };
 const dhuhr = { id: 'dhuhr', at: at('2026-12-04T11:45+05:00') };
+const asr = { id: 'asr', at: at('2026-12-04T14:09+05:00') };
+const sunsetAt = at('2026-12-04T15:51+05:00');
+const maghrib = { id: 'maghrib', at: at('2026-12-04T15:56+05:00') };
 const isha = { id: 'isha', at: at('2026-12-04T17:42+05:00') };
 const fajr = { id: 'fajr', at: at('2026-12-05T05:43+05:00') };
 const schedule = { days: [
-  { date: '2026-12-04', startsAt: today, entries: [sunrise, dhuhr, { id: 'asr', at: null }, isha] },
+  { date: '2026-12-04', startsAt: today, sunsetAt, entries: [morning, sunrise, dhuhr, asr, maghrib, isha] },
   { date: '2026-12-05', startsAt: tomorrow, entries: [fajr] },
   { date: '2026-12-06', startsAt: at('2026-12-06T00:00+05:00'), entries: [] },
 ] };
 
 test('keeps sunrise in the timetable and skips it when selecting the next prayer', () => {
   const view = viewAt(schedule, sunrise.at - 60_000);
-  assert.equal(view.today.entries[0], sunrise);
+  assert.ok(view.today.entries.includes(sunrise));
   assert.equal(view.next.entry, dhuhr);
 });
 
 test('advances when the next prayer starts and skips unavailable times', () => {
-  assert.equal(viewAt(schedule, dhuhr.at).next.entry, isha);
+  const unavailable = { days: [{ ...schedule.days[0], entries: [dhuhr, { id: 'asr', at: null }, isha] },
+    ...schedule.days.slice(1)] };
+  assert.equal(viewAt(unavailable, dhuhr.at).next.entry, isha);
+  assert.equal(viewAt(unavailable, dhuhr.at).current, null);
 });
 
 test('selects tomorrow’s Fajr after Isha, then changes the date at local midnight', () => {
@@ -81,4 +88,28 @@ test('keeps legacy saved city defaults without selecting a city for a new instal
   });
   const recent = { name: 'London', autoLocation: false, timeZone: 'Europe/London' };
   assert.equal(savedCity(recent), recent);
+});
+
+test('shows the current prayer and the next one at their exact start times', () => {
+  const before = viewAt(schedule, maghrib.at - 60_000);
+  assert.equal(before.current, null);
+  assert.equal(before.next.entry, maghrib);
+  const after = viewAt(schedule, maghrib.at);
+  assert.equal(after.current, maghrib);
+  assert.equal(after.next.entry, isha);
+});
+
+test('ends Fajr at sunrise and Asr at sunset', () => {
+  assert.equal(viewAt(schedule, sunrise.at - 60_000).current, morning);
+  assert.equal(viewAt(schedule, sunrise.at).current, null);
+  assert.equal(viewAt(schedule, sunsetAt - 60_000).current, asr);
+  assert.equal(viewAt(schedule, sunsetAt).current, null);
+});
+
+test('keeps Isha active through midnight until the next Fajr', () => {
+  const firstDay = { ...schedule.days[1], entries: [fajr, { id: 'sunrise', at: at('2026-12-05T07:05+05:00') }] };
+  const overnight = { days: [schedule.days[0], firstDay, schedule.days[2]] };
+  assert.equal(viewAt(overnight, tomorrow).current, isha);
+  assert.equal(viewAt(overnight, tomorrow).next.entry, fajr);
+  assert.equal(viewAt(overnight, fajr.at).current, fajr);
 });

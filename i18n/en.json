@@ -4,8 +4,6 @@
   "tomorrow": "Tomorrow",
   "next": "Next prayer",
   "nextTomorrow": "Next prayer tomorrow",
-  "inMinutes": "In %1 min",
-  "inHours": "In %1 h %2 min",
   "loading": "Calculating prayer times…",
   "unavailable": "Prayer times unavailable",
   "checkSettings": "Check the prayer profile and Node.js, then try again.",
@@ -44,5 +42,16 @@
   "saveFailed": "Settings could not be saved. Try again.",
   "autoUnavailable": "Location lookup failed. Choose a city in Settings.",
   "calculationMethod": "Calculation method",
-  "asrConvention": "Asr convention"
+  "asrConvention": "Asr convention",
+  "currentPrayer": "Current prayer",
+  "durationMinutes": "%1m",
+  "durationHours": "%1h",
+  "durationHoursMinutes": "%1h %2m",
+  "inDuration": "In %1",
+  "nextIn": "Next in %1",
+  "prayerAt": "%1 · %2",
+  "barIn": "in %1",
+  "barCurrent": "%1 now",
+  "barUpcoming": "%1 in %2",
+  "barCurrentAndUpcoming": "%1 now. Next: %2."
 }

@@ -39,6 +39,7 @@ test('calculates the published Ekibastuz timetable for its saved profile', () =>
   });
 
   assert.equal(schedule.profile.name, 'Ekibastuz');
+  assert.equal(schedule.days[1].sunsetAt, Date.parse('2026-12-04T15:51:00+05:00'));
   assert.deepEqual(schedule.days[1].entries.map(entry => entry.time),
     ['06:04', '07:42', '11:54', '14:09', '15:56', '17:33']);
 });

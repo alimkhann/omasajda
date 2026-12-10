@@ -1,5 +1,12 @@
+function windowEnd(prayer, day, tomorrow) {
+  const endId = { fajr: 'sunrise', dhuhr: 'asr', maghrib: 'isha' }[prayer];
+  if (prayer === 'asr') return day.sunsetAt;
+  if (prayer === 'isha') return tomorrow && tomorrow.entries.find(entry => entry.id === 'fajr')?.at;
+  return day.entries.find(entry => entry.id === endId)?.at;
+}
+
 function viewAt(schedule, now) {
-  const result = { today: null, tomorrow: null, next: null };
+  const result = { today: null, tomorrow: null, current: null, next: null };
   if (!schedule || now < schedule.days[0].startsAt) return result;
 
   const index = schedule.days.findIndex(day => day.startsAt > now);
@@ -7,11 +14,19 @@ function viewAt(schedule, now) {
   result.today = schedule.days[index - 1];
   result.tomorrow = schedule.days[index];
 
-  for (const day of schedule.days.slice(0, index + 1)) {
+  for (let i = 0; i <= index; i++) {
+    const day = schedule.days[i];
     for (const entry of day.entries) {
-      if (entry.id !== 'sunrise' && entry.at !== null && entry.at > now &&
-          (!result.next || entry.at < result.next.entry.at)) {
-        result.next = { entry, tomorrow: day.startsAt > result.today.startsAt };
+      if (entry.id === 'sunrise' || entry.at === null) continue;
+      if (entry.at > now) {
+        if (!result.next || entry.at < result.next.entry.at) {
+          result.next = { entry, tomorrow: i === index };
+        }
+      } else {
+        const end = windowEnd(entry.id, day, schedule.days[i + 1]);
+        if (Number.isFinite(end) && now < end && (!result.current || entry.at > result.current.at)) {
+          result.current = entry;
+        }
       }
     }
   }
