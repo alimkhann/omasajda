@@ -83,7 +83,7 @@ function extraEntries(day, tradition, yearRoundTarawih) {
   return [
     ...prayers,
     ...markers,
-    ...restrictionsFor(day, tradition).map(item => ({ ...item, restricted: true })),
+    ...restrictionsFor(day, tradition).map(item => Object.assign({ restricted: true }, item)),
   ];
 }
 
