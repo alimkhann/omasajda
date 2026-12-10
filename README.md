@@ -14,6 +14,16 @@ omarchy plugin add https://github.com/alimkhann/omasajda.git --enable
 
 Click the crescent and choose your city. Use Left and Right to switch days, Down then Enter to open Settings, Tab to move between controls in Settings, and Esc to go back or close the popover. Sunrise is shown in the timetable and the countdown tracks the five daily prayers.
 
+## Extra prayers and solar cautions
+
+Hover over the timetable and turn on **Extras** to reveal the icons below it. Press Up then Enter to toggle Extras from the keyboard, then Tab to reach the icons. Hover for the name and time. Select an icon for its explanation and a link to the guide. Extras are off on a fresh install.
+
+Under **Settings → Extras tradition**, choose shared Sunni guidance, Hanafi, Maliki, Shafi‘i, Hanbali, or Twelver Ja‘fari following Sistani. Choose the main timetable’s calculation method separately. Overnight markers use the selected timetable’s Fajr. [Sunni solar cautions](https://dar-alifta.org/en/fatwa/details/6454/disliked-prayer-times) · [Sistani’s prayer guide](https://www.sistani.org/english/book/26890/8501/)
+
+The red countdown marks an estimated solar caution for unrestricted voluntary prayer. Kazakhstan’s Muftiyat method uses the conservative end of its 40–45 minute horizon guidance, and the other methods estimate the horizon windows using solar elevation. The guide covers exceptions and restrictions that depend on when you actually prayed. [Muftiyat’s guide](https://namaz.muftyat.kz/kk/kniga-namaza/?article=namaz-uakyty)
+
+Tarawih appears in Sunni Extras on Ramadan nights. The Muftiyat method uses Kazakhstan’s published dates for 2026 and 2027. Other dates use an offline calendar estimate. **Show Tarawih guide year-round** lets you open its instructions outside Ramadan. The local moon-sighting calendar can differ. Ja‘fari Extras show the individual Ramadan nawafil instead. [Muftiyat’s 2027 calendar](https://www.muftyat.kz/kk/holiday/dini-kunder-kestesi/2026-10-16/48888-2027-zhyildyi-dni-kunder-kestes-bektld/) · [Muftiyat on Tarawih](https://ramazan.muftyat.kz/kk/tarauikh-namazy/tarauikh-namazdyn-uakyty/) · [Ja‘fari Ramadan nawafil](https://www.sistani.org/arabic/book/23/1930/)
+
 ## Location and calculation
 
 Search for a city or postal code in **Settings**. The search sends your query to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api), using its GeoNames location data. Once you choose a city, subsequent timetables use the saved coordinates and time zone offline.

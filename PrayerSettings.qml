@@ -256,6 +256,37 @@ FocusScope {
         }
       }
 
+      Dropdown {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        enabled: !root.widget.savingSettings
+        label: root.strings.t("extrasTradition")
+        value: root.widget.tradition
+        options: root.widget.traditions.map(tradition => ({
+          value: tradition, label: root.strings.t("tradition." + tradition)
+        }))
+        onChanged: selected => {
+          root.widget.saveSetting("extrasTradition", selected)
+          value = Qt.binding(() => root.widget.tradition)
+        }
+      }
+
+      Toggle {
+        visible: root.widget.tradition !== "jafari"
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        enabled: !root.widget.savingSettings
+        label: root.strings.t("yearRoundTarawih")
+        description: root.strings.t("yearRoundHelp")
+        foreground: root.ink
+        checked: root.widget.yearRoundTarawih
+        onClicked: root.widget.saveSetting("yearRoundTarawih", !checked)
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: label
+        Accessible.checked: checked
+        Accessible.onPressAction: root.widget.saveSetting("yearRoundTarawih", !checked)
+      }
+
       Caption {
         visible: root.widget.settingsFailed
         Layout.fillWidth: true

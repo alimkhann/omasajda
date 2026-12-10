@@ -17,25 +17,31 @@ PanelKeyCatcher {
   readonly property var next: widget.next
   readonly property bool editing: widget.settingsOpen
   readonly property Item initialFocus: editing && settingsLoader.item ? settingsLoader.item.initialFocus : root
-  property bool settingsFocused: false
+  property int footerFocus: 0
   readonly property color ink: Commons.Color.popups.text
   readonly property color muted: Util.alpha(ink, 0.72)
   readonly property color accent: Style.selectedStateColor(ink, Commons.Color.accent)
 
   implicitHeight: editing ? (settingsLoader.item ? settingsLoader.item.implicitHeight : 0) : stack.implicitHeight
-  blocked: editing
+  blocked: editing || extraPanel.activeFocus
   onEditingChanged: Qt.callLater(function() { root.initialFocus.forceActiveFocus() })
   onCloseRequested: widget.close()
-  onTabRequested: direction => widget.bar.switchPanelFrom(widget, direction)
-  onActiveFocusChanged: if (!activeFocus) settingsFocused = false
+  onTabRequested: direction => {
+    if (direction > 0 && footerFocus === -1 && extraPanel.visible) extraPanel.focusFirst()
+    else widget.bar.switchPanelFrom(widget, direction)
+  }
+  onActiveFocusChanged: if (!activeFocus) footerFocus = 0
   onMoveRequested: (dx, dy) => {
-    settingsFocused = dy > 0
+    footerFocus = dy
     if (dx !== 0 && widget.view.tomorrow) widget.showTomorrow = dx > 0
   }
   onActivateRequested: {
-    if (settingsFocused || !widget.hasLocation) widget.settingsOpen = true
+    if (footerFocus === -1 && selectedDay) widget.saveSetting("showExtras", !widget.showExtras)
+    else if (footerFocus === 1 || !widget.hasLocation) widget.settingsOpen = true
     else if (widget.failed) widget.refresh()
   }
+
+  HoverHandler { id: panelHover }
 
   component PanelText: Text {
     textFormat: Text.PlainText
@@ -82,6 +88,28 @@ PanelKeyCatcher {
           text: root.profile ? root.profile.name : ""
           color: root.muted
           elide: Text.ElideRight
+        }
+      }
+
+      RowLayout {
+        visible: root.widget.solarRestriction !== null
+        Layout.fillWidth: true
+        spacing: Style.space(6)
+
+        PanelText {
+          text: root.widget.prayerIcon("caution")
+          font.pixelSize: Style.font.icon
+          color: Commons.Color.urgent
+          Accessible.ignored: true
+        }
+
+        PanelText {
+          Layout.fillWidth: true
+          wrapMode: Text.WordWrap
+          color: Commons.Color.urgent
+          font.bold: true
+          text: root.widget.solarRestriction ? root.strings.t("solarAlert")
+            .arg(root.strings.t("extra." + root.widget.solarRestriction.id)).arg(root.widget.restrictionCountdown) : ""
         }
       }
 
@@ -258,6 +286,15 @@ PanelKeyCatcher {
         }
       }
 
+      PrayerExtras {
+        id: extraPanel
+        visible: root.selectedDay !== null && root.widget.showExtras
+        Layout.fillWidth: true
+        widget: root.widget
+        day: root.selectedDay
+        onExitRequested: root.forceActiveFocus()
+      }
+
       RowLayout {
         Layout.fillWidth: true
         spacing: Style.space(8)
@@ -274,11 +311,28 @@ PanelKeyCatcher {
         }
 
         Button {
+          visible: root.selectedDay !== null
+          text: root.strings.t("extras")
+          fontSize: Style.font.bodySmall
+          foreground: root.ink
+          bordered: true
+          selected: root.widget.showExtras
+          opacity: selected || hasCursor || panelHover.hovered ? 1 : 0
+          hasCursor: root.footerFocus === -1
+          enabled: !root.widget.savingSettings
+          onClicked: root.widget.saveSetting("showExtras", !root.widget.showExtras)
+          Accessible.role: Accessible.CheckBox
+          Accessible.name: text
+          Accessible.checked: selected
+          Accessible.onPressAction: root.widget.saveSetting("showExtras", !root.widget.showExtras)
+        }
+
+        Button {
           text: root.strings.t("settings")
           fontSize: Style.font.bodySmall
           foreground: root.ink
           bordered: true
-          hasCursor: root.settingsFocused
+          hasCursor: root.footerFocus === 1
           onClicked: root.widget.settingsOpen = true
           Accessible.role: Accessible.Button
           Accessible.name: text

@@ -7,6 +7,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui as Ui
 import "View.js" as Schedule
+import "Extras.js" as ExtraSchedule
 
 Ui.BarWidget {
   id: root
@@ -43,13 +44,41 @@ Ui.BarWidget {
     const mode = root.setting("display", "short")
     return displayModes.includes(mode) ? mode : "short"
   }
+  readonly property var traditions: ExtraSchedule.supportedTraditions()
+  readonly property string tradition: {
+    const value = root.setting("extrasTradition", "")
+    if (traditions.includes(value)) return value
+    return activeProfile.asr === "hanafi" || activeProfile.method === "muftiyat" ? "hanafi" : "common"
+  }
+  readonly property bool showExtras: root.setting("showExtras", false) === true
+  readonly property bool yearRoundTarawih: root.setting("yearRoundTarawih", false) === true
+  readonly property var solarRestriction: ExtraSchedule.activeRestriction(timetable, now, tradition)
+  readonly property string restrictionCountdown: solarRestriction ? formatDuration(solarRestriction.end.at - now) : ""
   readonly property var prayerIcons: ({
     fajr: 0xF059C,
     sunrise: 0xF059A,
     dhuhr: 0xF0599,
     asr: 0xF1A78,
     maghrib: 0xF059B,
-    isha: 0xF0594
+    isha: 0xF0594,
+    ishraq: 0xF059C,
+    duha: 0xF0599,
+    awwabin: 0xF059B,
+    tahajjud: 0xF0594,
+    witr: 0xF0F65,
+    tarawih: 0xF1827,
+    maghribNafila: 0xF059B,
+    ghufayla: 0xF0F31,
+    ishaNafila: 0xF0F67,
+    layl: 0xF0594,
+    jafariWitr: 0xF0F65,
+    ramadanNafila: 0xF0AE3,
+    imsak: 0xF01AB,
+    midnight: 0xF0150,
+    sunrisePause: 0xF059C,
+    noonPause: 0xF0F37,
+    sunsetPause: 0xF059B,
+    caution: 0xF073A
   })
   readonly property string countdown: next ? formatDuration(next.entry.at - now) : ""
   readonly property string compactCountdown: next ? formatDuration(next.entry.at - now, true) : ""
@@ -261,8 +290,11 @@ Ui.BarWidget {
     bar: root.bar
     readonly property bool useIcons: root.barDisplay === "icons"
     readonly property var leadingPrayer: root.current || root.barNext
-    readonly property bool showFollowingPrayer: !root.vertical && !!(root.current && root.barNext)
+    readonly property bool caution: root.solarRestriction !== null
+    readonly property bool showFollowingPrayer: !caution && !root.vertical && !!(root.current && root.barNext)
     readonly property string statusText: {
+      if (caution) return translations.t("solarAlert")
+        .arg(translations.t("extra." + root.solarRestriction.id)).arg(root.restrictionCountdown)
       if (!root.next) return root.current ? translations.t("barCurrent").arg(root.prayerName(root.current))
         : translations.t("title")
       const nextLabel = translations.t("barUpcoming").arg(root.prayerName(root.next.entry)).arg(root.countdown)
@@ -295,12 +327,26 @@ Ui.BarWidget {
       layoutDirection: Commons.I18n.rightToLeft ? Qt.RightToLeft : Qt.LeftToRight
 
       BarLabel {
-        visible: !button.leadingPrayer || !button.useIcons
+        visible: button.caution
+        text: root.prayerIcon("caution")
+        color: button.activeColor
+        font.pixelSize: Style.font.icon
+      }
+
+      BarLabel {
+        visible: button.caution && !root.vertical
+        text: root.restrictionCountdown
+        color: button.activeColor
+        font.bold: true
+      }
+
+      BarLabel {
+        visible: !button.caution && (!button.leadingPrayer || !button.useIcons)
         text: "☾"
       }
 
       BarLabel {
-        visible: !!button.leadingPrayer && (!root.vertical || button.useIcons)
+        visible: !button.caution && !!button.leadingPrayer && (!root.vertical || button.useIcons)
         text: button.leadingPrayer ? root.barPrayerLabel(button.leadingPrayer) : ""
         font.bold: !!root.current && !button.useIcons
         font.pixelSize: button.useIcons ? Style.font.icon : button.fontSize
@@ -319,7 +365,7 @@ Ui.BarWidget {
       }
 
       BarLabel {
-        visible: !root.vertical && root.barNext !== null
+        visible: !button.caution && !root.vertical && root.barNext !== null
         text: root.current ? root.compactCountdown : translations.t("barIn").arg(root.compactCountdown)
         color: Util.alpha(button.foreground, 0.78)
       }
