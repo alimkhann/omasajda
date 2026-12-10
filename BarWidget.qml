@@ -295,6 +295,7 @@ Ui.BarWidget {
     readonly property string statusText: {
       if (caution) return translations.t("solarAlert")
         .arg(translations.t("extra." + root.solarRestriction.id)).arg(root.restrictionCountdown)
+        + ". " + translations.t("solarScope")
       if (!root.next) return root.current ? translations.t("barCurrent").arg(root.prayerName(root.current))
         : translations.t("title")
       const nextLabel = translations.t("barUpcoming").arg(root.prayerName(root.next.entry)).arg(root.countdown)

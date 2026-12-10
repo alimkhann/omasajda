@@ -27,7 +27,7 @@ PanelKeyCatcher {
   onEditingChanged: Qt.callLater(function() { root.initialFocus.forceActiveFocus() })
   onCloseRequested: widget.close()
   onTabRequested: direction => {
-    if (direction > 0 && footerFocus === -1 && extraPanel.visible) extraPanel.focusFirst()
+    if (direction > 0 && extraPanel.visible) extraPanel.focusFirst()
     else widget.bar.switchPanelFrom(widget, direction)
   }
   onActiveFocusChanged: if (!activeFocus) footerFocus = 0
@@ -103,13 +103,26 @@ PanelKeyCatcher {
           Accessible.ignored: true
         }
 
-        PanelText {
+        ColumnLayout {
           Layout.fillWidth: true
-          wrapMode: Text.WordWrap
-          color: Commons.Color.urgent
-          font.bold: true
-          text: root.widget.solarRestriction ? root.strings.t("solarAlert")
-            .arg(root.strings.t("extra." + root.widget.solarRestriction.id)).arg(root.widget.restrictionCountdown) : ""
+          spacing: Style.space(2)
+
+          PanelText {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Commons.Color.urgent
+            font.bold: true
+            text: root.widget.solarRestriction ? root.strings.t("solarAlert")
+              .arg(root.strings.t("extra." + root.widget.solarRestriction.id)).arg(root.widget.restrictionCountdown) : ""
+          }
+
+          PanelText {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            font.pixelSize: Style.font.bodySmall
+            color: root.muted
+            text: root.strings.t("solarScope")
+          }
         }
       }
 

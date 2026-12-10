@@ -114,5 +114,6 @@
   "extraHint.midnight": "Estimated midpoint between sunset and the following Fajr.",
   "extraHint.sunrisePause": "Estimated window to avoid unrestricted voluntary prayer. See the guide for exceptions.",
   "extraHint.noonPause": "Estimated caution around solar noon. See the guide for exceptions.",
-  "extraHint.sunsetPause": "Estimated window to avoid unrestricted voluntary prayer. See the guide for exceptions."
+  "extraHint.sunsetPause": "Estimated window to avoid unrestricted voluntary prayer. See the guide for exceptions.",
+  "solarScope": "For unrestricted voluntary prayer"
 }
