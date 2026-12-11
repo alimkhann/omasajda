@@ -2,76 +2,16 @@ const traditions = ['common', 'hanafi', 'maliki', 'shafii', 'hanbali', 'jafari']
 
 function supportedTraditions() { return traditions; }
 
-const sunniVoluntary = 'https://www.dar-alifta.org/en/article/details/1892/voluntary-prayers';
-const hanafiVoluntary = 'https://seekersguidance.org/answers/hanafi-fiqh/ishraq-chasht-awwabin-prayers/';
-const malikiVoluntary = 'https://seekersguidance.org/answers/maliki-fiqh/a-summary-of-the-non-obligatory-prayers-in-the-maliki-school/';
-const shafiiVoluntary = 'https://seekersguidance.org/answers/shafii-fiqh/order-of-sunnah-prayers-in-shafii-school/';
-const shafiiNight = 'https://seekersguidance.org/answers/shafii-fiqh/what-are-the-rulings-on-witr-and-tahajjud-in-the-shafii-school/';
-const jafariNafila = 'https://www.sistani.org/english/book/48/2216/';
-const jafariNight = 'https://www.sistani.org/english/book/26890/8501/';
-
-const sharedGuides = {
-  ishraq: sunniVoluntary,
-  duha: sunniVoluntary,
-  awwabin: sunniVoluntary,
-  tahajjud: 'https://www.aliftaa.jo/en-fatwas/3498/Difference-between-Qiyam-alLayl-Tahajjud-and-Taraweeh-Prayer',
-  witr: 'https://www.dar-alifta.org/en/fatwa/details/7919/offering-the-witr-prayer-in-three-rakas-with-one-tashahud',
-  tarawih: 'https://www.dar-alifta.org/en/fatwa/details/24389/the-time-for-performing-the-tarawih-prayer',
-  imsak: 'https://www.dar-alifta.org/en/fatwa/details/8075/the-beginning-of-the-fasting-hours',
-  midnight: 'https://islamqa.info/en/answers/10125',
-  solar: 'https://www.dar-alifta.org/en/fatwa/details/6454/disliked-prayer-times',
-};
-
-const schoolGuides = {
-  hanafi: {
-    ishraq: hanafiVoluntary,
-    duha: hanafiVoluntary,
-    awwabin: hanafiVoluntary,
-    witr: 'https://seekersguidance.org/answers/hanafi-fiqh/details-regarding-witr-confirmed-sunna-and-non-confirmed-sunna-prayers/',
-    solar: 'https://seekersguidance.org/answers/hanafi-fiqh/when-do-the-prohibited-times-to-pray-enter/',
-  },
-  maliki: { duha: malikiVoluntary, awwabin: malikiVoluntary, witr: malikiVoluntary },
-  shafii: {
-    ishraq: 'https://seekersguidance.org/answers/prayer-shafii-fiqh/can-i-lead-my-wife-in-the-tahajjud-duha-and-awwabin-prayers/',
-    duha: shafiiVoluntary,
-    awwabin: shafiiVoluntary,
-    tahajjud: shafiiNight,
-    witr: shafiiNight,
-    solar: 'https://seekersguidance.org/answers/guidance-answers/in-shafii-fiqh-are-there-any-forbidden-times-for-tahiyyat-al-masjid/',
-  },
-  hanbali: {
-    ishraq: 'https://islamqa.info/en/answers/129956',
-    duha: 'https://islamqa.info/en/answers/22389',
-    witr: 'https://islamqa.info/en/answers/46544',
-    solar: 'https://islamqa.info/en/answers/48998',
-  },
-  jafari: {
-    maghribNafila: jafariNafila,
-    ghufayla: 'https://www.sistani.org/english/book/48/2217/',
-    ishaNafila: jafariNafila,
-    layl: jafariNight,
-    jafariWitr: jafariNight,
-    ramadanNafila: 'https://academyofislam.com/wp-content/uploads/2017/05/fasting_rizvi.pdf#page=8',
-    imsak: 'https://www.sistani.org/english/book/49/2408/',
-    midnight: 'https://www.sistani.org/english/book/46/2033/',
-  },
-};
-
-function guideFor(id, tradition) {
-  return schoolGuides[tradition]?.[id] || sharedGuides[id];
-}
-
 function restrictionsFor(day, tradition) {
   if (!day.extras || tradition === 'jafari') return [];
   const { sunrise, sunriseClear, noonStart, noonEnd, sunsetStart, sunset } = day.extras;
-  const guide = guideFor('solar', tradition);
   const candidates = [
-    { id: 'sunrisePause', start: sunrise, end: sunriseClear, guide },
-    { id: 'sunsetPause', start: sunsetStart, end: sunset, guide },
+    { id: 'sunrisePause', start: sunrise, end: sunriseClear },
+    { id: 'sunsetPause', start: sunsetStart, end: sunset },
   ];
   if (['hanafi', 'shafii', 'hanbali'].includes(tradition) && !(tradition === 'shafii' && day.extras.friday)) {
     candidates.splice(1, 0, {
-      id: 'noonPause', start: noonStart, end: noonEnd, guide,
+      id: 'noonPause', start: noonStart, end: noonEnd,
     });
   }
   return candidates.filter(item => item.start && item.end && item.start.at < item.end.at);
@@ -88,9 +28,9 @@ function activeRestriction(schedule, now, tradition) {
   return active;
 }
 
-function extraEntries(day, tradition, yearRoundTarawih) {
+function extraEntries(day, tradition) {
   if (!day || !day.extras) return [];
-  const { sunriseClear, duhaEnd, lastThird, midnight, imsak, ramadan } = day.extras;
+  const { sunriseClear, duhaEnd, lastThird, midnight, imsak, ramadan, tarawih } = day.extras;
   const markers = [{ id: 'imsak', start: imsak }, { id: 'midnight', start: midnight }]
     .filter(item => item.start);
 
@@ -100,7 +40,7 @@ function extraEntries(day, tradition, yearRoundTarawih) {
       { id: 'maghribNafila' }, { id: 'ghufayla' }, { id: 'ishaNafila' },
       { id: 'layl', start: lastThird }, { id: 'jafariWitr' },
     ];
-    if (ramadan) prayers.push({ id: 'ramadanNafila' });
+    if (ramadan?.jafari) prayers.push({ id: 'ramadanNafila' });
   } else {
     prayers = [
       { id: 'ishraq', start: sunriseClear },
@@ -109,11 +49,11 @@ function extraEntries(day, tradition, yearRoundTarawih) {
       { id: 'tahajjud', start: lastThird },
       { id: 'witr', hint: tradition === 'hanafi' ? 'witrHanafi' : 'witr' },
     ];
-    if (ramadan || yearRoundTarawih) {
-      prayers.push({ id: 'tarawih', hint: ramadan ? 'tarawih' : 'tarawihOffSeason' });
+    if (ramadan?.sunni) {
+      prayers.push(tarawih ? { id: 'tarawih', start: tarawih, mosque: true } : { id: 'tarawih' });
     }
   }
-  return prayers.concat(markers).map(item => Object.assign({ guide: guideFor(item.id, tradition) }, item));
+  return prayers.concat(markers);
 }
 
 const markerIds = ['imsak', 'midnight'];
@@ -127,20 +67,24 @@ function timingLabel(id) {
   return '';
 }
 
+function compareRows(a, b) {
+  return (a.at ?? a.orderAt ?? Infinity) - (b.at ?? b.orderAt ?? Infinity) || a.order - b.order;
+}
+
 function pinnedRows(day, tradition, pinnedIds) {
   if (!day || !pinnedIds.length) return [];
   const maghrib = day.entries.find(entry => entry.id === 'maghrib')?.at;
   const isha = day.entries.find(entry => entry.id === 'isha')?.at;
   const { midnight, nextFajr, lastThird } = day.extras || {};
-  const available = extraEntries(day, tradition, false);
+  const available = extraEntries(day, tradition);
   const nightEnd = nextFajr?.at;
   const rows = [];
   for (const item of available) {
-    if (!pinnedIds.includes(item.id)) continue;
+    if (!pinnedIds.includes(item.id) || item.mosque) continue;
     const id = item.id;
     const relative = timingLabel(id);
     const anchor = { afterMaghrib: maghrib, afterIsha: isha, withLayl: lastThird?.at }[relative];
-    const end = { awwabin: isha, maghribNafila: isha, ghufayla: isha, ishaNafila: midnight?.at,
+    const end = { awwabin: isha, maghribNafila: midnight?.at, ghufayla: midnight?.at, ishaNafila: midnight?.at,
       witr: nightEnd, tarawih: nightEnd, tahajjud: nightEnd, layl: nightEnd, jafariWitr: nightEnd,
       ramadanNafila: nightEnd }[id];
     const order = id === 'tarawih' ? 1 : id === 'witr' ? 3 : 2;
@@ -149,7 +93,40 @@ function pinnedRows(day, tradition, pinnedIds) {
       time: item.start?.time, at: item.start?.at ?? anchor, until: item.end?.at ?? end,
     });
   }
-  return rows.sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || a.order - b.order);
+  return rows.sort(compareRows);
+}
+
+function mosqueRows(day, tradition) {
+  if (!day?.extras) return [];
+  const { friday, jummah, tarawih, ramadan } = day.extras;
+  const rows = [];
+  if (friday) {
+    rows.push({
+      id: 'jummah', kind: 'mosque', at: jummah?.at ?? null, time: jummah?.time ?? null, order: 1,
+      orderAt: day.entries.find(entry => entry.id === 'dhuhr')?.at,
+      passedAt: day.entries.find(entry => entry.id === 'asr')?.at,
+      detail: { id: 'jummah', start: jummah, mosque: true },
+    });
+  }
+  if (tradition !== 'jafari' && ramadan?.sunni && tarawih) {
+    rows.push({
+      id: 'tarawih', kind: 'mosque', at: tarawih.at, time: tarawih.time, order: 1,
+      detail: { id: 'tarawih', start: tarawih, mosque: true },
+    });
+  }
+  return rows;
+}
+
+function mosqueCountdownRows(day, tradition) {
+  const rows = mosqueRows(day, tradition);
+  if (tradition === 'jafari' || !day?.extras?.ramadan?.sunni || day.extras.tarawih !== undefined) return rows;
+  const isha = day.entries.find(entry => entry.id === 'isha');
+  if (Number.isFinite(isha?.at)) {
+    rows.push({
+      id: 'tarawih', kind: 'mosque', at: isha.at, time: isha.time, reference: 'isha', relative: 'afterIsha',
+    });
+  }
+  return rows;
 }
 
 function timetableRows(day, tradition, pinnedIds) {
@@ -161,16 +138,21 @@ function timetableRows(day, tradition, pinnedIds) {
   for (const item of restrictionsFor(day, tradition)) {
     rows.push({ id: item.id, kind: 'caution', at: item.start.at, until: item.end.at, detail: item, order: 1 });
   }
-  return rows.concat(pinnedRows(day, tradition, pinnedIds))
-    .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || a.order - b.order);
+  return rows.concat(pinnedRows(day, tradition, pinnedIds), mosqueRows(day, tradition)).sort(compareRows);
+}
+
+function displayTimetableRows(day, tradition, pinnedIds, showCautions = true) {
+  const rows = timetableRows(day, tradition, pinnedIds);
+  return showCautions ? rows : rows.filter(row => row.kind !== 'caution');
 }
 
 function rowPassed(row, now, current) {
-  const end = row.until ?? row.at;
+  const end = row.until ?? row.at ?? row.passedAt;
   return Number.isFinite(end) && end <= now &&
     !(row.kind === 'prayer' && current?.id === row.id && current.at === row.at);
 }
 
 if (typeof module !== 'undefined') module.exports = {
-  supportedTraditions, activeRestriction, extraEntries, restrictionsFor, timingLabel, pinnedRows, timetableRows, rowPassed,
+  supportedTraditions, activeRestriction, extraEntries, restrictionsFor, timingLabel,
+  pinnedRows, mosqueRows, mosqueCountdownRows, timetableRows, displayTimetableRows, rowPassed,
 };

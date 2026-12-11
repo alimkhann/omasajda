@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { activeRestriction, extraEntries, restrictionsFor, rowPassed, timetableRows } from '../Extras.js';
+import { activeRestriction, displayTimetableRows, extraEntries, mosqueCountdownRows, mosqueRows, restrictionsFor, rowPassed, timetableRows } from '../Extras.js';
 
 const script = fileURLToPath(new URL('../schedule.mjs', import.meta.url));
 const profile = {
@@ -37,8 +37,8 @@ test('applies the school and Friday rules to solar cautions', () => {
 });
 
 test('shows the Hanafi Witr wording and only school-appropriate supplemental prayers', () => {
-  const hanafi = extraEntries(today, 'hanafi', false);
-  const jafari = extraEntries(today, 'jafari', true);
+  const hanafi = extraEntries(today, 'hanafi');
+  const jafari = extraEntries(today, 'jafari');
   assert.equal(hanafi.find(item => item.id === 'witr').hint, 'witrHanafi');
   assert.ok(ids(jafari).includes('jafariWitr'));
   assert.ok(ids(jafari).includes('ghufayla'));
@@ -49,19 +49,81 @@ test('calculates overnight markers up to the following local Fajr', () => {
   assert.equal(today.extras.midnight.time, '23:00');
   assert.equal(today.extras.lastThird.time, '01:24');
   assert.ok(today.extras.lastThird.at < friday.entries[0].at);
-  assert.equal(extraEntries(today, 'hanafi', true).find(item => item.id === 'tarawih').hint, 'tarawihOffSeason');
-  assert.ok(!ids(extraEntries(today, 'hanafi', false)).includes('tarawih'));
+  assert.ok(!ids(extraEntries(today, 'hanafi')).includes('tarawih'));
 });
 
-test('shows Tarawih automatically on the nights in Muftiyat’s published Ramadan', () => {
-  for (const [date, expected] of [
-    ['2026-02-17', false], ['2026-02-18', true], ['2026-03-19', false],
-    ['2027-02-06', false], ['2027-02-07', true], ['2027-03-08', false],
+test('shows each school’s Ramadan prayers automatically and keeps Sunni Muftiyat dates out of the Ja’fari estimate', () => {
+  for (const [date, sunni, jafari] of [
+    ['2026-02-16', false, false], ['2026-02-17', false, true], ['2026-02-18', true, true],
+    ['2026-03-19', false, false], ['2027-02-06', false, false], ['2027-02-07', true, true],
+    ['2027-03-08', false, false],
   ]) {
     const day = on(date).days[1];
-    assert.equal(ids(extraEntries(day, 'hanafi', false)).includes('tarawih'), expected, date);
-    assert.equal(ids(extraEntries(day, 'jafari', false)).includes('ramadanNafila'), expected, date);
+    assert.equal(ids(extraEntries(day, 'hanafi')).includes('tarawih'), sunni, date);
+    assert.equal(ids(extraEntries(day, 'jafari')).includes('ramadanNafila'), jafari, date);
   }
+});
+
+test('confirmed local dates override the first and last Ramadan night for both timetables', () => {
+  const override = { ...profile, ramadanStart: '2026-02-20', ramadanEid: '2026-03-22' };
+  for (const [date, inRamadan] of [
+    ['2026-02-18', false], ['2026-02-19', true], ['2026-03-20', true],
+    ['2026-03-21', false], ['2027-02-07', true],
+  ]) {
+    assert.deepEqual(on(date, override).days[1].extras.ramadan,
+      { sunni: inRamadan, jafari: inRamadan }, date);
+  }
+});
+
+test('a confirmed Eid updates the last night even while the first fast field is empty', () => {
+  const override = { ...profile, ramadanEid: '2026-03-21' };
+  assert.equal(on('2026-03-19', override).days[1].extras.ramadan.sunni, true);
+  assert.equal(on('2026-03-20', override).days[1].extras.ramadan.sunni, false);
+});
+
+test('places Jumu’ah next to Dhuhr on Friday without creating a countdown for an unset clock', () => {
+  assert.deepEqual(mosqueRows(today, 'hanafi'), []);
+  const blank = timetableRows(friday, 'hanafi', []);
+  const noonIndex = blank.findIndex(row => row.id === 'dhuhr');
+  assert.equal(blank[noonIndex + 1].id, 'jummah');
+  assert.equal(blank[noonIndex + 1].kind, 'mosque');
+  assert.equal(blank[noonIndex + 1].at, null);
+  assert.equal(blank[noonIndex + 1].time, null);
+  const asr = blank.find(row => row.id === 'asr').at;
+  assert.equal(rowPassed(blank[noonIndex + 1], asr - 1), false);
+  assert.equal(rowPassed(blank[noonIndex + 1], asr), true);
+
+  const configured = on('2026-12-11', { ...profile, mosqueJummah: '13:10' }).days[1];
+  const jummah = mosqueRows(configured, 'hanafi')[0];
+  assert.equal(jummah.time, '13:10');
+  assert.equal(jummah.at, Date.parse('2026-12-11T13:10:00+05:00'));
+  assert.equal(rowPassed(jummah, jummah.at - 1), false);
+  assert.equal(rowPassed(jummah, jummah.at), true);
+  assert.ok(ids(timetableRows(configured, 'hanafi', [])).includes('dhuhr'));
+});
+
+test('shows an actual mosque Tarawih once and offers an Isha reference for unconfigured Sunni Tarawih', () => {
+  const date = '2027-02-07';
+  const configured = on(date, { ...profile, mosqueTarawih: '21:15' }).days[1];
+  const tarawih = mosqueRows(configured, 'hanafi').find(row => row.id === 'tarawih');
+  assert.equal(tarawih.time, '21:15');
+  assert.equal(tarawih.kind, 'mosque');
+  assert.equal(mosqueCountdownRows(configured, 'hanafi').find(row => row.id === 'tarawih').reference, undefined);
+  assert.equal(timetableRows(configured, 'hanafi', ['tarawih']).filter(row => row.id === 'tarawih').length, 1);
+  assert.equal(timetableRows(configured, 'hanafi', []).filter(row => row.id === 'tarawih').length, 1);
+  assert.ok(extraEntries(configured, 'hanafi').find(item => item.id === 'tarawih').mosque);
+  assert.ok(!ids(mosqueCountdownRows(configured, 'jafari')).includes('tarawih'));
+
+  const unconfigured = on(date).days[1];
+  const isha = unconfigured.entries.find(entry => entry.id === 'isha');
+  assert.ok(!ids(mosqueRows(unconfigured, 'hanafi')).includes('tarawih'));
+  const reference = mosqueCountdownRows(unconfigured, 'hanafi').find(row => row.id === 'tarawih');
+  assert.equal(reference.at, isha.at);
+  assert.equal(reference.relative, 'afterIsha');
+  assert.equal(reference.reference, 'isha');
+  assert.ok(!ids(mosqueCountdownRows(today, 'hanafi')).includes('tarawih'));
+  const invalid = on(date, { ...profile, mosqueTarawih: '15:15' }).days[1];
+  assert.ok(!ids(mosqueCountdownRows(invalid, 'hanafi')).includes('tarawih'));
 });
 
 test('shows the physical sunrise caution separately from the published cutoff without pins', () => {
@@ -118,14 +180,15 @@ test('dims a passed row while keeping the current prayer and in-progress windows
   assert.equal(rowPassed(noon, noon.until, null), true);
 });
 
-test('offers English guides for the selected school and inherits shared references', () => {
-  const guide = (id, tradition) => extraEntries(today, tradition, true).find(item => item.id === id).guide;
-  assert.match(guide('witr', 'hanafi'), /hanafi-fiqh/);
-  assert.match(guide('witr', 'shafii'), /shafii-fiqh/);
-  assert.match(guide('witr', 'maliki'), /maliki-fiqh/);
-  assert.match(guide('midnight', 'jafari'), /sistani\.org\/english\//);
-  assert.equal(guide('tarawih', 'hanafi'), guide('tarawih', 'shafii'));
-  assert.match(guide('tarawih', 'hanafi'), /dar-alifta\.org\/en\//);
-  assert.match(restrictionsFor(today, 'hanbali')[0].guide, /islamqa\.info\/en\//);
-  assert.match(restrictionsFor(today, 'hanafi')[0].guide, /hanafi-fiqh/);
+test('hides only the timetable caution rows when the display preference is off', () => {
+  const day = on('2026-12-11', { ...profile, mosqueJummah: '13:00' }).days[1];
+  const pins = ['duha'];
+  const original = timetableRows(day, 'hanafi', pins);
+  assert.ok(original.some(row => row.kind === 'caution'));
+  assert.ok(original.some(row => row.kind === 'extra' && row.id === 'duha'));
+  assert.ok(original.some(row => row.kind === 'mosque'));
+  assert.deepEqual(displayTimetableRows(day, 'hanafi', pins), original);
+  assert.deepEqual(displayTimetableRows(day, 'hanafi', pins, false),
+    original.filter(row => row.kind !== 'caution'));
+  assert.deepEqual(timetableRows(day, 'hanafi', pins), original);
 });

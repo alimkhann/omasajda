@@ -13,12 +13,15 @@ FocusScope {
   required property var widget
   required property var day
   signal exitRequested()
+  signal guideRequested(string id)
   readonly property var strings: widget.strings
   readonly property color ink: Commons.Color.popups.text
   readonly property color accent: Style.selectedStateColor(ink, Commons.Color.accent)
-  readonly property color railColor: Util.alpha(ink, 0.07)
-  readonly property color selectedColor: Util.alpha(ink, 0.12)
-  readonly property var entries: ExtraSchedule.extraEntries(day, widget.tradition, widget.yearRoundTarawih)
+  readonly property color popupColor: Commons.Color.popups.background
+  readonly property color tabBase: Qt.rgba(popupColor.r, popupColor.g, popupColor.b, 1)
+  readonly property color railColor: Qt.tint(tabBase, Util.alpha(ink, 0.055))
+  readonly property color selectedColor: Qt.tint(tabBase, Util.alpha(ink, 0.12))
+  readonly property var entries: ExtraSchedule.extraEntries(day, widget.tradition)
   property string selectedId: ""
   readonly property var selected: entries.find(entry => entry.id === selectedId)
 
@@ -48,7 +51,7 @@ FocusScope {
       RowLayout {
         id: rail
         anchors.fill: parent
-        spacing: Style.space(2)
+        spacing: 0
         uniformCellSizes: true
 
         Repeater {
@@ -60,7 +63,7 @@ FocusScope {
             required property int index
             required property var modelData
             readonly property bool selected: root.selectedId === modelData.id
-            readonly property bool pinned: root.widget.pinnedExtras.includes(modelData.id)
+            readonly property bool pinned: !modelData.mosque && root.widget.pinnedExtras.includes(modelData.id)
             readonly property string label: root.strings.t("extra." + modelData.id)
             readonly property string meaning: root.strings.t("meaning." + modelData.id)
             readonly property string time: root.widget.extraTiming(modelData)
@@ -73,7 +76,10 @@ FocusScope {
             hoverEnabled: true
             KeyNavigation.left: index > 0 ? tabs.itemAt(index - 1) : null
             KeyNavigation.right: index + 1 < tabs.count ? tabs.itemAt(index + 1) : null
-            onClicked: root.selectedId = selected ? "" : modelData.id
+            onClicked: {
+              root.selectedId = selected ? "" : modelData.id
+              if (root.selectedId && hovered && Style.duration(1) > 0) detailsFade.restart()
+            }
             Keys.onReturnPressed: clicked()
             Keys.onEnterPressed: clicked()
             Accessible.role: Accessible.PageTab
@@ -81,6 +87,7 @@ FocusScope {
             Accessible.description: description
             Accessible.selected: selected
             Accessible.onPressAction: clicked()
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
 
             Controls.ToolTip {
               id: tabTooltip
@@ -107,13 +114,16 @@ FocusScope {
             }
 
             background: Rectangle {
-              color: tab.selected ? root.selectedColor : tab.hovered ? root.railColor : "transparent"
+              color: tab.selected ? root.selectedColor : tab.hovered ? Util.alpha(root.ink, 0.075) : "transparent"
               radius: Style.cornerRadius
               bottomLeftRadius: 0
               bottomRightRadius: 0
               border.width: tab.visualFocus ? 1 : 0
               border.color: root.accent
-              Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+              Behavior on color {
+                enabled: !tab.selected && !tab.visualFocus
+                ColorAnimation { duration: Style.duration(95) }
+              }
             }
 
             contentItem: PrayerGlyph {
@@ -140,7 +150,6 @@ FocusScope {
     }
 
     Rectangle {
-      id: detailsCard
       visible: !!root.selected
       Layout.fillWidth: true
       implicitHeight: details.implicitHeight + Style.space(18)
@@ -149,18 +158,11 @@ FocusScope {
       topLeftRadius: 0
       topRightRadius: 0
 
-      Connections {
-        target: root
-        function onSelectedIdChanged() {
-          if (root.selectedId) detailsFade.restart()
-        }
-      }
-
       NumberAnimation {
         id: detailsFade
-        target: detailsCard
+        target: details
         property: "opacity"
-        from: 0.7
+        from: 0.78
         to: 1
         duration: Style.duration(140)
       }
@@ -172,6 +174,8 @@ FocusScope {
         widget: root.widget
         item: root.selected
         showTitle: true
+        pinnable: !root.selected?.mosque
+        onGuideRequested: id => root.guideRequested(id)
       }
     }
   }

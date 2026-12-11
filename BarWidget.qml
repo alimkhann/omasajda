@@ -8,6 +8,7 @@ import qs.Commons as Commons
 import qs.Ui as Ui
 import "View.js" as Schedule
 import "Extras.js" as ExtraSchedule
+import "PrayerEvents.js" as PrayerEvents
 
 Ui.BarWidget {
   id: root
@@ -21,14 +22,41 @@ Ui.BarWidget {
   property bool settingsFailed: false
   property var pendingSetting: null
   signal settingsSaved()
+  signal boundaryStarted(var events)
+  property double lastClockTick: NaN
+  property var recentBarStarts: []
   property bool popoutSwitchClosing: false
+  property bool soundPlaybackActive: false
+  property string soundPlaybackScope: ""
+  property string pendingSoundStop: ""
+  readonly property string soundHelper: decodeURIComponent(Qt.resolvedUrl("remind.mjs").toString()
+    .replace(/^(file|qs):\/\//, ""))
   readonly property bool opened: controller.open
   readonly property var savedProfile: Schedule.savedCity(root.setting("profile", {}))
   readonly property bool autoLocation: typeof savedProfile.autoLocation === "boolean"
     ? savedProfile.autoLocation : root.setting("autoLocation", false) === true
-  readonly property var activeProfile: autoLocation && detectedProfile ? detectedProfile : savedProfile
+  readonly property var activeProfile: {
+    if (!autoLocation || !detectedProfile) return savedProfile
+    return Object.assign({}, detectedProfile, {
+      method: savedProfile.autoMethod || detectedProfile.method,
+      asr: savedProfile.autoAsr || detectedProfile.asr
+    })
+  }
   readonly property bool hasLocation: typeof activeProfile.name === "string" && activeProfile.name.trim() !== ""
-  readonly property string profileJson: JSON.stringify(activeProfile)
+  readonly property string mosqueLocation: JSON.stringify([activeProfile.name, activeProfile.timeZone])
+  readonly property bool useSavedMosqueTimes: !savedProfile.mosqueLocation || savedProfile.mosqueLocation === mosqueLocation
+  readonly property string profileJson: JSON.stringify(Object.assign({}, activeProfile, {
+    tradition: tradition, ramadanStart: savedProfile.ramadanStart || "", ramadanEid: savedProfile.ramadanEid || "",
+    mosqueJummah: useSavedMosqueTimes ? savedProfile.mosqueJummah || "" : "",
+    mosqueTarawih: useSavedMosqueTimes ? savedProfile.mosqueTarawih || "" : ""
+  }))
+  readonly property string scheduleReadyLocation: timetable ? profileJson : ""
+  readonly property var reminderEvents: timetable
+    ? PrayerEvents.startsFrom(timetable.days, day => ExtraSchedule.timetableRows(day, tradition, pinnedExtras)) : []
+  readonly property string appVersion: {
+    try { return JSON.parse(manifestFile.text()).version || "" }
+    catch (error) { return "" }
+  }
   readonly property bool savingSettings: pendingSetting !== null
   readonly property string schedulePath: decodeURIComponent(Qt.resolvedUrl("schedule.mjs").toString()
     .replace(/^(file|qs):\/\//, ""))
@@ -37,11 +65,14 @@ Ui.BarWidget {
   readonly property double now: clock.date.getTime()
   readonly property var pinnedSchedule: timetable && pinnedExtras.length
     ? timetable.days.map(day => ExtraSchedule.pinnedRows(day, tradition, pinnedExtras)) : []
-  readonly property var view: Schedule.viewAt(timetable, now, pinnedSchedule)
+  readonly property var mosqueSchedule: timetable
+    ? timetable.days.map(day => ExtraSchedule.mosqueCountdownRows(day, tradition)) : []
+  readonly property var view: Schedule.viewAt(timetable, now, pinnedSchedule, mosqueSchedule)
   readonly property var current: view.current
   readonly property var next: view.next
   readonly property var nextCompanions: view.nextCompanions
   readonly property var barNext: view.barNext
+  readonly property var upcomingMosque: view.nextMosque || null
   readonly property var displayModes: ["full", "short", "icons"]
   readonly property string barDisplay: {
     const mode = root.setting("display", "short")
@@ -56,10 +87,11 @@ Ui.BarWidget {
   readonly property string tradition: {
     const value = root.setting("extrasTradition", "")
     if (traditions.includes(value)) return value
+    if (activeProfile.method === "jafari") return "jafari"
     return activeProfile.asr === "hanafi" || activeProfile.method === "muftiyat" ? "hanafi" : "common"
   }
   readonly property bool showExtras: root.setting("showExtras", false) === true
-  readonly property bool yearRoundTarawih: root.setting("yearRoundTarawih", false) === true
+  readonly property bool showTableCautions: root.setting("showTableCautions", true) !== false
   readonly property var pinnedExtras: {
     const ids = root.setting("pinnedExtras", [])
     return Array.isArray(ids) ? ids : []
@@ -78,6 +110,7 @@ Ui.BarWidget {
     awwabin: 0xF05E2,
     tahajjud: 0xF1A4D,
     witr: 0xF09A4,
+    jummah: 0xF1827,
     tarawih: 0xF1827,
     maghribNafila: 0xF05E2,
     ghufayla: 0xF17D0,
@@ -97,20 +130,50 @@ Ui.BarWidget {
     forward: 0xF0142,
     extras: 0xF11D9,
     settings: 0xF08BB,
+    bell: 0xF009A,
+    play: 0xF040A,
+    sound: 0xF057E,
+    folder: 0xF0770,
     guide: 0xF05DA,
     add: 0xF0415,
     remove: 0xF0374
   })
   readonly property string countdown: next ? formatDuration(next.entry.at - now) : ""
-  readonly property string compactCountdown: next ? formatDuration(next.entry.at - now, true) : ""
   readonly property bool loading: hasLocation && (process.running || (!timetable && !failed))
   readonly property alias strings: translations
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  implicitWidth: vertical ? button.implicitWidth
+    : button.implicitWidth + (soundBarStop.visible ? soundBarStop.implicitWidth : 0)
+  implicitHeight: vertical ? button.implicitHeight + (soundBarStop.visible ? soundBarStop.implicitHeight : 0)
+    : button.implicitHeight
+
+  function refreshSoundPlayback() {
+    if (soundStatus.running) return
+    soundStatus.command = ["node", root.soundHelper, "status", "{}"]
+    soundStatus.running = true
+  }
+
+  function stopSoundPlayback(scope) {
+    const target = scope || "all"
+    if (pendingSoundStop !== "all") pendingSoundStop = target
+    dispatchSoundStop()
+  }
+
+  function dispatchSoundStop() {
+    if (!pendingSoundStop || soundStop.running) return
+    const target = pendingSoundStop
+    pendingSoundStop = ""
+    soundStop.command = ["node", root.soundHelper, "stop", JSON.stringify(target === "all" ? {} : { scope: target })]
+    soundStop.running = true
+  }
 
   function prayerName(entry) {
-    return translations.t((entry.kind === "extra" ? "extra." : "prayer.") + entry.id)
+    return translations.t((entry.kind === "extra" || entry.kind === "mosque" ? "extra." : "prayer.") + entry.id)
+  }
+
+  function eventName(event) {
+    return event.kind === "prayer" || event.id === "sunrise"
+      ? prayerName(event) : translations.t("extra." + event.id)
   }
 
   function prayerIcon(id) {
@@ -119,7 +182,27 @@ Ui.BarWidget {
 
   function barPrayerLabel(entry, narrow) {
     if (!narrow && barDisplay === "full") return prayerName(entry)
-    return translations.t((entry.kind === "extra" ? "extraShort." : "prayerShort.") + entry.id)
+    return translations.t((entry.kind === "extra" || entry.kind === "mosque" ? "extraShort." : "prayerShort.") + entry.id)
+  }
+
+  function mosqueTone(cue, background, fallback) {
+    if (!cue) return fallback
+    const urgency = PrayerEvents.mosqueUrgency(cue.entry.at - now)
+    if (urgency === "urgent") return Commons.Color.urgent
+    if (urgency === "soon") {
+      const brightness = 0.2126 * background.r + 0.7152 * background.g + 0.0722 * background.b
+      return brightness < 0.5 ? "#e8b94b" : "#875600"
+    }
+    return fallback
+  }
+
+  function mosqueTitle(cue) {
+    return cue.reference === "isha" ? translations.t("mosqueAfterIsha") : prayerName(cue.entry)
+  }
+
+  function mosqueTimeLabel(cue) {
+    return translations.t(cue.reference === "isha" ? "mosqueIshaIn" : "inDuration")
+      .arg(formatDuration(cue.entry.at - now))
   }
 
   function nextTimeLabel(entry) {
@@ -127,6 +210,7 @@ Ui.BarWidget {
   }
 
   function extraTiming(item) {
+    if (item.mosque && item.start) return clockTime(item.start.time)
     if (item.start && item.end) {
       const locale = Qt.locale(Commons.I18n.formatLocale)
       const range = Schedule.clockRange(item.start.time, item.end.time, timeFormat, locale.amText, locale.pmText)
@@ -183,6 +267,16 @@ Ui.BarWidget {
     saveSetting("profile", Object.assign({}, savedProfile, { autoLocation: autoLocation }, changes))
   }
 
+  function saveCalculation(method, asr) {
+    const selectedAsr = method === "muftiyat" ? "hanafi" : method === "jafari" ? "standard" : asr
+    saveProfile(autoLocation && detectedProfile ? { autoMethod: method, autoAsr: selectedAsr }
+      : { method: method, asr: selectedAsr })
+  }
+
+  function saveMosqueTimes(jummah, tarawih) {
+    saveProfile({ mosqueJummah: jummah, mosqueTarawih: tarawih, mosqueLocation: mosqueLocation })
+  }
+
   function saveSetting(key, value) {
     if (savingSettings) return
     settingsFailed = false
@@ -228,6 +322,16 @@ Ui.BarWidget {
   }
 
   onNowChanged: {
+    const starts = PrayerEvents.recentStarts(reminderEvents, lastClockTick, now)
+    lastClockTick = now
+    if (starts.length) {
+      boundaryStarted(starts)
+      const barStarts = starts.filter(event => event.kind !== "marker")
+      if (barStarts.length) {
+        recentBarStarts = barStarts
+        cueExpiry.restart()
+      }
+    }
     if (timetable && (now < timetable.days[1].startsAt || now >= timetable.days[2].startsAt))
       refresh()
   }
@@ -246,9 +350,56 @@ Ui.BarWidget {
     Qt.callLater(refresh)
   }
 
-  Component.onCompleted: refresh()
+  Component.onCompleted: {
+    lastClockTick = now
+    refresh()
+    Qt.callLater(refreshSoundPlayback)
+  }
 
   Ui.PanelController { id: controller }
+
+  FileView {
+    id: manifestFile
+    path: Qt.resolvedUrl("manifest.json")
+    blockLoading: true
+  }
+
+  Timer {
+    id: cueExpiry
+    interval: 12_000
+    onTriggered: root.recentBarStarts = []
+  }
+
+  Timer {
+    interval: 600
+    running: root.opened || root.soundPlaybackActive
+    triggeredOnStart: true
+    repeat: true
+    onTriggered: root.refreshSoundPlayback()
+  }
+
+  Process {
+    id: soundStatus
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          const state = JSON.parse(text)
+          root.soundPlaybackActive = state.active === true
+          root.soundPlaybackScope = root.soundPlaybackActive ? (state.scope || "") : ""
+        } catch (error) {}
+      }
+    }
+  }
+
+  Process {
+    id: soundStop
+    onExited: {
+      root.refreshSoundPlayback()
+      Qt.callLater(root.dispatchSoundStop)
+    }
+  }
+
+  ReminderService { widget: root }
 
   Commons.Translations {
     id: translations
@@ -346,25 +497,40 @@ Ui.BarWidget {
 
   Ui.WidgetButton {
     id: button
-    anchors.fill: parent
+    objectName: "omasajda-bar-button"
+    anchors.left: parent.left
+    anchors.top: parent.top
+    anchors.right: !root.vertical && soundBarStop.visible ? soundBarStop.left : parent.right
+    anchors.bottom: root.vertical && soundBarStop.visible ? soundBarStop.top : parent.bottom
     bar: root.bar
     readonly property bool useIcons: root.barDisplay === "icons"
-    readonly property var leadingPrayer: root.current || root.barNext
+    readonly property var mosqueCue: {
+      const cue = root.upcomingMosque
+      return cue && (!cue.reference || !root.barNext || root.barNext.at >= cue.entry.at) ? cue : null
+    }
+    readonly property var upcomingEntry: mosqueCue
+      ? (mosqueCue.reference === "isha" ? { id: "isha", kind: "prayer", at: mosqueCue.entry.at } : mosqueCue.entry)
+      : root.barNext
+    readonly property var leadingPrayer: root.current || upcomingEntry
+    readonly property color upcomingInk: root.mosqueTone(mosqueCue, Commons.Color.bar.background, foreground)
+    readonly property color countdownInk: root.mosqueTone(mosqueCue, Commons.Color.bar.background, Util.alpha(foreground, 0.78))
     readonly property bool caution: root.solarRestriction !== null
-    readonly property bool showFollowingPrayer: !caution && !root.vertical && !!(root.current && root.barNext)
-    readonly property bool showCompanions: !caution && !root.vertical && !!root.barNext &&
-      root.nextCompanions.length > 0
+    readonly property bool showFollowingPrayer: !caution && !root.vertical && !!(root.current && upcomingEntry)
+    readonly property bool showCompanions: !caution && !root.vertical && !!upcomingEntry &&
+      (mosqueCue ? mosqueCue.reference === "isha" : root.nextCompanions.length > 0)
     readonly property string statusText: {
       if (caution) return translations.t("solarAlert")
         .arg(translations.t("extra." + root.solarRestriction.id)).arg(root.restrictionCountdown)
         + ". " + translations.t("solarScope")
-      if (!root.next) return root.current ? translations.t("barCurrent").arg(root.prayerName(root.current))
+      if (!root.next && !mosqueCue) return root.current ? translations.t("barCurrent").arg(root.prayerName(root.current))
         : translations.t("title")
-      const nextLabel = translations.t("barUpcoming").arg(root.prayerName(root.next.entry)).arg(root.countdown)
+      const nextLabel = mosqueCue
+        ? translations.t("extraTooltip").arg(root.mosqueTitle(mosqueCue)).arg(root.mosqueTimeLabel(mosqueCue))
+        : translations.t("barUpcoming").arg(root.prayerName(root.next.entry)).arg(root.countdown)
       const status = root.current
         ? translations.t("barCurrentAndUpcoming").arg(root.prayerName(root.current)).arg(nextLabel)
         : nextLabel
-      if (!root.nextCompanions.length) return status
+      if (mosqueCue || !root.nextCompanions.length) return status
       const companions = root.nextCompanions.map(entry => entry.relative
         ? translations.t("extraTooltip").arg(root.prayerName(entry)).arg(root.nextTimeLabel(entry))
         : root.prayerName(entry))
@@ -374,10 +540,84 @@ Ui.BarWidget {
     hasVisualContent: true
     fixedWidth: root.vertical ? button.barSize : Math.max(Style.bar.iconSlot, label.implicitWidth + Style.space(10))
     fixedHeight: root.vertical ? Style.bar.iconSlot : button.barSize
-    tooltipText: root.opened ? "" : statusText
+    tooltipText: root.opened ? "" : !root.recentBarStarts.length ? statusText
+      : translations.t("eventJustStarted").arg(root.recentBarStarts.map(event => root.eventName(event)).join(", ")) + "\n" + statusText
     pressFeedbackButtons: Qt.LeftButton
     Accessible.role: Accessible.Button
     Accessible.name: statusText
+
+    PrayerPulse {
+      id: barCue
+      objectName: "omasajda-bar-boundary-wash"
+      anchors.fill: parent
+      visible: !Style.reduceMotion && opacity > 0
+      radius: Style.cornerRadius
+      emphasized: true
+      color: button.caution ? Commons.Color.urgent
+        : Style.selectedStateColor(button.foreground, Commons.Color.accent)
+    }
+
+    Rectangle {
+      objectName: "omasajda-bar-open-surface"
+      anchors.fill: parent
+      radius: Style.cornerRadius
+      color: root.opened ? Style.selectedStateColor(button.foreground, Commons.Color.accent) : button.foreground
+      opacity: root.opened ? 0.16 : button.tooltipHovered ? 0.075 : 0
+      Behavior on opacity {
+        NumberAnimation {
+          duration: Style.duration(120)
+          easing.type: Easing.Bezier
+          easing.bezierCurve: Style.easeOut
+        }
+      }
+      Behavior on color { ColorAnimation { duration: Style.duration(115) } }
+    }
+
+    // A one-shot mark for a boundary, not a running countdown/progress meter.
+    Item {
+      id: boundaryTrack
+      objectName: "omasajda-bar-boundary-track"
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: Style.space(2)
+      width: Math.max(0, Math.min(button.width - Style.space(10), label.width + Style.space(2)))
+      height: Style.space(2)
+      visible: root.recentBarStarts.length > 0
+      // Keep a resting cue (also used when animations are disabled).
+      property real reveal: 1
+
+      Rectangle {
+        objectName: "omasajda-bar-boundary-mark"
+        anchors.left: Commons.I18n.rightToLeft ? undefined : parent.left
+        anchors.right: Commons.I18n.rightToLeft ? parent.right : undefined
+        width: parent.width * (Style.reduceMotion ? 1 : boundaryTrack.reveal)
+        height: parent.height
+        radius: height / 2
+        color: barCue.color
+        opacity: Style.reduceMotion ? 0.55 : Math.min(1, 0.55 + barCue.opacity * 1.5)
+      }
+
+      NumberAnimation {
+        id: drawBoundary
+        target: boundaryTrack
+        property: "reveal"
+        from: 0.22
+        to: 1
+        duration: Style.duration(220)
+        easing.type: Easing.Bezier
+        easing.bezierCurve: Style.easeOut
+      }
+    }
+
+    Connections {
+      target: root
+      function onBoundaryStarted(events) {
+        if (!Style.reduceMotion && events.some(event => event.kind !== "marker")) {
+          drawBoundary.restart()
+          barCue.play()
+        }
+      }
+    }
 
     component BarLabel: Text {
       textFormat: Text.PlainText
@@ -422,11 +662,13 @@ Ui.BarWidget {
       BarGlyph {
         visible: !button.caution && button.useIcons && !!button.leadingPrayer
         text: button.leadingPrayer ? root.prayerIcon(button.leadingPrayer.id) : ""
+        color: root.current ? button.foreground : button.upcomingInk
       }
 
       BarLabel {
         visible: !button.caution && !button.useIcons && !!button.leadingPrayer
         text: button.leadingPrayer ? root.barPrayerLabel(button.leadingPrayer, root.vertical) : ""
+        color: root.current ? button.foreground : button.upcomingInk
         font.bold: !!root.current
         font.pixelSize: root.vertical ? Style.font.bodySmall : button.fontSize
       }
@@ -439,12 +681,14 @@ Ui.BarWidget {
 
       BarLabel {
         visible: button.showFollowingPrayer && !button.useIcons
-        text: root.barNext ? root.barPrayerLabel(root.barNext) : ""
+        text: button.upcomingEntry ? root.barPrayerLabel(button.upcomingEntry) : ""
+        color: button.upcomingInk
       }
 
       BarGlyph {
         visible: button.showFollowingPrayer && button.useIcons
-        text: root.barNext ? root.prayerIcon(root.barNext.id) : ""
+        text: button.upcomingEntry ? root.prayerIcon(button.upcomingEntry.id) : ""
+        color: button.upcomingInk
       }
 
       BarLabel {
@@ -454,14 +698,54 @@ Ui.BarWidget {
       }
 
       BarLabel {
-        visible: !button.caution && !root.vertical && root.barNext !== null
-        text: root.current ? root.compactCountdown : translations.t("barIn").arg(root.compactCountdown)
-        color: Util.alpha(button.foreground, 0.78)
+        visible: !button.caution && !root.vertical && !!button.upcomingEntry
+        text: {
+          const duration = button.upcomingEntry ? root.formatDuration(button.upcomingEntry.at - root.now, true) : ""
+          return root.current ? duration : translations.t("barIn").arg(duration)
+        }
+        color: button.countdownInk
       }
     }
     Accessible.onPressAction: root.opened ? root.close() : root.open()
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.LeftButton) root.opened ? root.close() : root.open()
+    }
+  }
+
+  Ui.WidgetButton {
+    id: soundBarStop
+    objectName: "omasajda-bar-stop"
+    visible: root.soundPlaybackActive
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    bar: root.bar
+    fixedWidth: root.vertical ? button.barSize : Style.bar.iconSlot
+    fixedHeight: root.vertical ? Style.bar.iconSlot : button.barSize
+    labelVisible: false
+    hasVisualContent: true
+    tooltipText: translations.t("reminderStopSound")
+    pressFeedbackButtons: Qt.LeftButton
+    Accessible.role: Accessible.Button
+    Accessible.name: tooltipText
+    Accessible.onPressAction: root.stopSoundPlayback()
+    onPressed: function(mouseButton) {
+      if (mouseButton === Qt.LeftButton) root.stopSoundPlayback()
+    }
+
+    Rectangle {
+      anchors.fill: parent
+      radius: Style.cornerRadius
+      color: Util.alpha(soundBarStop.foreground, soundBarStop.tooltipHovered ? 0.13 : 0.055)
+      Behavior on color { ColorAnimation { duration: Style.duration(110) } }
+    }
+
+    Rectangle {
+      anchors.centerIn: parent
+      width: Style.space(8)
+      height: width
+      radius: Style.space(1)
+      color: soundBarStop.foreground
+      scale: soundBarStop.pressScale
     }
   }
 

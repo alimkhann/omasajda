@@ -1,0 +1,20 @@
+{
+  "back": "Back",
+  "daily": "Daily prayer guide",
+  "indexTimetable": "On your timetable",
+  "indexDaily": "Daily prayers",
+  "indexOtherPrayers": "Other prayer guides",
+  "indexCautions": "Cautions",
+  "indexMarkers": "Time markers",
+  "sunriseContext": "End of Fajr",
+  "meaning": "Meaning",
+  "how": "How to pray",
+  "action": "What to do",
+  "recitation": "Recitation",
+  "regularNawafil": "Regular nawafil",
+  "beforeAfter": "Before and after",
+  "regularSunnah": "Regular Sunnah",
+  "sources": "Sources",
+  "unavailable": "This guide is unavailable for the selected school.",
+  "rakats": "%1 rak'ahs"
+}

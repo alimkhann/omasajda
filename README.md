@@ -1,55 +1,57 @@
-# OmaSajda
+<h1 align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/wordmark.png">
+    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: no-preference)" srcset="docs/wordmark-shimmer-light.gif">
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/wordmark-shimmer-dark.gif">
+    <img src="docs/wordmark-shimmer-dark.gif" alt="OmaSajda" width="220">
+  </picture>
+</h1>
 
-[![GitHub release](https://img.shields.io/github/v/release/alimkhann/omasajda?label=Release&color=526c98)](https://github.com/alimkhann/omasajda/releases/latest)
-[![Omarchy Marketplace](https://img.shields.io/badge/Omarchy-Marketplace-526c98)](https://plugins.omarchy.org/plugin.html?id=io.github.alimkhann.omasajda)
-[![License](https://img.shields.io/badge/License-MIT-526c98)](LICENSE)
+<p align="center"><strong>Prayer times in the Omarchy bar.</strong><br>See the next prayer at a glance. Open the bar widget for your full timetable.</p>
 
-OmaSajda shows Islamic prayer times (salah) in the Omarchy bar. It calculates the daily timetable offline, keeps the current prayer in view, and counts down to the next prayer. The popup includes Hijri dates, school-specific solar cautions, and optional prayers you can pin.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#use-the-bar">Timetable</a> ·
+  <a href="#reminders">Reminders</a> ·
+  <a href="https://github.com/alimkhann/omasajda/releases">Releases</a>
+</p>
 
-![OmaSajda timetable and prayer countdown](preview.png)
+![OmaSajda's Friday timetable at its native size](preview.png)
+
+[Prayer change in the bar](docs/screenshots/prayer-boundary.gif) · [Replay the wordmark shimmer](docs/wordmark-shimmer-dark.gif)
 
 ## Install
 
-OmaSajda needs Node.js 18 or later and curl for city search or automatic location. Run `node --version` first to let Omarchy set up Node if needed.
+Install from the [Omarchy Marketplace](https://plugins.omarchy.org/plugin.html?id=io.github.alimkhann.omasajda) or use the terminal. OmaSajda needs Node.js 18 or later. City search and auto location also use curl.
 
 ```sh
 omarchy plugin add https://github.com/alimkhann/omasajda.git --enable
 ```
 
-Click the widget and choose your city. Click the upcoming prayer card to switch between the countdown and the scheduled time. The bar shows the next prayer when it is less than 30 minutes away or when you are between daily prayer windows. Choose full names, short names, or icons in Settings.
+Open OmaSajda and choose your city. Search uses [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api). Auto location uses [Omarchy's IP lookup](https://geo.omarchy.org/). Timing and guides are available offline.
 
-Use Left and Right to switch days, Down then Enter to open Settings, Tab to move between controls, and Esc to go back or close the popup.
+## Use the bar
 
-Use **Settings → Display** to choose 12- or 24-hour times and choose a short, long, system, ISO, or Hijri date. The Hijri option shows the daytime date for each timetable using Umm al-Qura. Local moon-sighting dates can differ.
+- Click the upcoming prayer to switch between its time and countdown. Tomorrow's card switches every five seconds. A click pauses it for twenty seconds.
+- Open **Extras** to pin a prayer to the timetable. Open **Guides** next to Extras (or press **G**) to see the guides for the current table first, followed by other prayers, cautions, and time markers.
+- In **Settings**, choose your school, calculation method, bar labels, and date format. **Local observance** shows the automatic first fast and Eid dates and labels the source. You can override the dates with your community’s announcement. Mosque start times are entered separately.
+- Friday shows Jumu'ah alongside Dhuhr. Sunni Extras show Tarawih during Ramadan. Ja'fari Extras show the individual Ramadan nawafil. Under **Mosque times**, enter a fixed time or your mosque’s announced offset, such as `+30` after Dhuhr for Jumu’ah or `+15` after Isha for Tarawih. The app then calculates the time for each day. It never assumes an offset.
 
-## Extra prayers and solar cautions
+Turn **Caution times** off in **Settings → Display** if you don’t want solar caution rows in the timetable. This doesn’t change bar warnings or reminders. Where a row has a guide, open it to read more. Settings offers shared Sunni guidance, Hanafi, Maliki, Shafi'i, Hanbali, and Twelver Ja'fari guidance following Sistani. [Sunni solar cautions](https://dar-alifta.org/en/fatwa/details/6454/disliked-prayer-times) · [Sistani on prayer times](https://www.sistani.org/english/book/26890/8501/)
 
-Select the grid icon below the timetable to show the **Extras** tabs. Press Up then Enter to toggle Extras from the keyboard, then Tab to reach the tabs. Hover over a tab for the name, meaning, and time. Expand a tab for its English guide and use **+** to add the entry to the timetable. Pinned entries stay in the timetable when Extras is closed. Scheduled pinned prayers also join the upcoming sequence. Pins tied to a daily prayer, such as Witr after Isha, appear alongside that prayer. Open a pinned row and press **−** to remove it.
+## Reminders
 
-Under **Settings → Extras and cautions**, choose shared Sunni guidance, Hanafi, Maliki, Shafi‘i, Hanbali, or Twelver Ja‘fari following Sistani. The setting controls the extras and solar cautions. Choose the main timetable’s calculation method separately. Overnight markers use the selected timetable’s Fajr. [Sunni solar cautions](https://dar-alifta.org/en/fatwa/details/6454/disliked-prayer-times) · [Sistani’s notes on voluntary prayer times](https://www.sistani.org/arabic/book/23/1867/)
+In **Settings → Reminders**, choose the system chime, Birdsong, an adhan, or your own sound. Birdsong and Cat Purr play twice with a short pause and soft fades. With FFmpeg installed, the system chime does too. **Play** previews the full adhan. **Test** sends a sample notification. The volume reset button restores OmaSajda's volume to 100% without touching the system volume.
 
-Applicable solar cautions appear in the timetable by default, with a red countdown in the bar while one is active. Sunrise and its caution are separate rows. The caution begins at estimated physical sunrise. The Muftiyat timetable can list an earlier Sunrise cutoff. Kazakhstan’s Muftiyat method uses the conservative end of its 40–45 minute horizon guidance, and the other methods estimate the horizon windows using solar elevation. Open a caution for guidance on unrestricted voluntary prayer and school-specific exceptions. [Muftiyat’s guide](https://namaz.muftyat.kz/kk/kniga-namaza/?article=namaz-uakyty)
+Use the square **Stop** button in the bar or **Stop** in the popup. Dismissing the matching reminder notification also stops its sound. Only one OmaSajda sound plays at a time.
 
-Tarawih appears in Sunni Extras on Ramadan nights. The Muftiyat method uses Kazakhstan’s published dates for 2026 and 2027. Other dates use an offline calendar estimate. **Show Tarawih guide year-round** lets you open its instructions outside Ramadan. The local moon-sighting calendar can differ. Ja‘fari Extras show the individual Ramadan nawafil. [Muftiyat’s 2027 calendar](https://www.muftyat.kz/kk/holiday/dini-kunder-kestesi/2026-10-16/48888-2027-zhyildyi-dni-kunder-kestes-bektld/) · [Dar al-Ifta on Tarawih](https://www.dar-alifta.org/en/fatwa/details/24389/the-time-for-performing-the-tarawih-prayer) · [Ja‘fari Ramadan nawafil](https://academyofislam.com/wp-content/uploads/2017/05/fasting_rizvi.pdf#page=8)
+In Adhan mode, the five daily prayers have individual recordings. Ja’fari practice uses the system chime unless you choose your own adhan. Extra prayers and mosque times always use a short system chime in this mode. Use **More options** for solar cautions, time markers, and Do Not Disturb. [Sound credits](sounds/README.md)
 
-## Location and calculation
+## A closer look
 
-Search for a city or postal code in **Settings**. The search sends your query to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api), using its GeoNames location data. Once you choose a city, subsequent timetables use the saved coordinates and time zone offline.
-
-You can select a calculation method and either Standard or Hanafi Asr for a saved city. New Kazakhstan locations use Muftiyat with Hanafi Asr. Elsewhere the starting settings are Muslim World League and Standard Asr. Settings also offers ISNA and Karachi. The Muftiyat method uses Hanafi Asr. Local mosques can follow different conventions.
-
-Turn on **Auto location** to estimate your city from your IP using [Omarchy's location service](https://geo.omarchy.org/). It checks when enabled and once an hour while enabled. If you turn it off or a lookup fails, the widget can use your saved city.
-
-To set coordinates directly, pass a profile. This example saves Almaty.
-
-```sh
-omarchy bar set io.github.alimkhann.omasajda profile \
-  '{"name":"Almaty","latitude":43.238293,"longitude":76.945465,"timeZone":"Asia/Almaty","method":"muftiyat","asr":"hanafi","autoLocation":false}' --json
-```
-
-## Screenshots
-
-[Extras and pin controls](docs/screenshots/extras.png) · [Settings and display options](docs/screenshots/settings.png)
+| Daily prayer guide | Reminder controls |
+| :---: | :---: |
+| [![The daily prayer guide, with timetable prayers listed first](docs/screenshots/guide.png)](docs/screenshots/guide.png) | [![Reminder settings with Adhan, preview, volume, and test notification controls](docs/screenshots/settings.png)](docs/screenshots/settings.png) |
 
 ## Update or remove
 
@@ -58,10 +60,6 @@ omarchy plugin update io.github.alimkhann.omasajda
 omarchy plugin remove io.github.alimkhann.omasajda
 ```
 
-## Calculation and license
+Run `node --test` to check a local checkout. The [Muftiyat method](https://www.muftyat.kz/kk/namaz_times/) uses its regional adjustments and [PrayTimes 2.3](https://praytimes.org/). The Ekibastuz calculation was checked against the published 2026 and 2027 schedules.
 
-The Muftiyat method uses the same PrayTimes 2.3 library and regional adjustments as the Muftiyat web timetable. The Ekibastuz calculation was checked against all 4,380 entries in the 2026 and 2027 published schedules. [Muftiyat timetable](https://www.muftyat.kz/kk/namaz_times/) · [Muftiyat API](https://namaz.muftyat.kz/ru/namaz/api/)
-
-OmaSajda is [MIT licensed](LICENSE). The unmodified [PrayTimes.org](https://praytimes.org/) library by Hamid Zarrabi-Zadeh is included as source under [LGPL 3.0](vendor/COPYING.LESSER), with the companion [GPL 3.0 text](vendor/COPYING). The source is loaded at runtime and can be replaced independently in the plugin directory. [Vendored source from Muftiyat](https://www.muftyat.kz/static/muftyat/scripts/prayTimes.js)
-
-Run `node --test` to check the timetable, city results, and next-prayer behavior. Tested with Omarchy 4.5 and Quickshell 0.3.2.
+OmaSajda is [MIT licensed](LICENSE). The vendored PrayTimes library is [LGPL 3.0](vendor/COPYING.LESSER). The wordmark uses [Mark Cuda's Omarchy Font](https://github.com/markcuda/Omarchy-Font/tree/cddbc3eaa86f982e6301c162d6ad25555411f508). [Font license](assets/omarchy-font/LICENSE)

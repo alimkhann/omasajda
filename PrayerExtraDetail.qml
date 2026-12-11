@@ -12,15 +12,17 @@ ColumnLayout {
   required property var widget
   required property var item
   property bool showTitle: false
-  property bool caution: false
+  property bool pinnable: true
+  signal guideRequested(string id)
   readonly property var strings: widget.strings
   readonly property color ink: Commons.Color.popups.text
   readonly property string title: item ? strings.t("extra." + item.id) : ""
   readonly property string meaning: item ? strings.t("meaning." + item.id) : ""
   readonly property string hint: item ? strings.t("extraHint." + (item.hint || item.id)) : ""
   readonly property bool pinned: item ? widget.pinnedExtras.includes(item.id) : false
+  readonly property string timing: showTitle && item ? widget.extraTiming(item) : ""
 
-  spacing: Style.space(5)
+  spacing: Style.space(8)
 
   component DetailText: Text {
     textFormat: Text.PlainText
@@ -34,8 +36,6 @@ ColumnLayout {
     foreground: root.ink
     bordered: true
     focusable: true
-    verticalPadding: Style.space(4)
-    horizontalPadding: Style.space(5)
     Accessible.role: Accessible.Button
     Accessible.name: tooltipText
     Accessible.onPressAction: if (enabled) clicked()
@@ -47,7 +47,8 @@ ColumnLayout {
 
     ColumnLayout {
       Layout.fillWidth: true
-      spacing: Style.space(1)
+      Layout.minimumWidth: 0
+      spacing: Style.space(4)
 
       DetailText {
         visible: root.showTitle
@@ -59,13 +60,16 @@ ColumnLayout {
       }
 
       DetailText {
+        visible: root.timing !== ""
         Layout.fillWidth: true
-        text: {
-          if (!root.showTitle) return root.hint
-          const time = root.item ? root.widget.extraTiming(root.item) : ""
-          return time ? root.strings.t("extraTooltip").arg(root.meaning).arg(time) : root.meaning
-        }
-        font.pixelSize: root.showTitle ? Style.font.caption : Style.font.bodySmall
+        text: root.timing
+        color: Style.selectedStateColor(root.ink, Commons.Color.accent)
+      }
+
+      DetailText {
+        Layout.fillWidth: true
+        text: root.hint
+        visible: !root.showTitle && text !== ""
       }
     }
 
@@ -73,12 +77,12 @@ ColumnLayout {
       Layout.alignment: Qt.AlignTop
       glyph: root.widget.prayerIcon("guide")
       tooltipText: root.strings.t("extraGuideFor").arg(root.title)
-      onClicked: if (root.item) Qt.openUrlExternally(root.item.guide)
+      onClicked: if (root.item) root.guideRequested(root.item.id)
     }
 
     DetailButton {
       Layout.alignment: Qt.AlignTop
-      visible: !!root.item && !root.caution
+      visible: !!root.item && root.pinnable
       glyph: root.widget.prayerIcon(root.pinned ? "remove" : "add")
       tooltipText: root.strings.t(root.pinned ? "removeFromTable" : "addToTable")
       enabled: !root.widget.savingSettings
@@ -88,13 +92,20 @@ ColumnLayout {
   }
 
   DetailText {
-    visible: root.showTitle
+    visible: root.showTitle && root.meaning !== ""
     Layout.fillWidth: true
-    text: root.hint
+    text: root.meaning
   }
 
   DetailText {
-    visible: !root.caution && root.widget.settingsFailed
+    visible: root.showTitle && root.hint !== "" && root.hint !== root.meaning
+    Layout.fillWidth: true
+    text: root.hint
+    color: Util.alpha(root.ink, 0.73)
+  }
+
+  DetailText {
+    visible: root.pinnable && root.widget.settingsFailed
     Layout.fillWidth: true
     color: Commons.Color.urgent
     text: root.strings.t("saveFailed")

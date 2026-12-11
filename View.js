@@ -1,18 +1,29 @@
-function windowEnd(prayer, day, tomorrow) {
+const jafariPairs = { dhuhr: 'asr', asr: 'dhuhr', maghrib: 'isha', isha: 'maghrib' };
+
+function windowEnd(prayer, day, tomorrow, jafari) {
+  if (jafari) {
+    if (prayer === 'fajr') return day.extras?.sunrise?.at ?? day.entries.find(entry => entry.id === 'sunrise')?.at;
+    if (prayer === 'dhuhr' || prayer === 'asr') return day.sunsetAt;
+    return day.extras?.midnight?.at;
+  }
   const endId = { fajr: 'sunrise', dhuhr: 'asr', maghrib: 'isha' }[prayer];
   if (prayer === 'asr') return day.sunsetAt;
   if (prayer === 'isha') return tomorrow && tomorrow.entries.find(entry => entry.id === 'fajr')?.at;
   return day.entries.find(entry => entry.id === endId)?.at;
 }
 
-function viewAt(schedule, now, extrasByDay = []) {
-  const result = { today: null, tomorrow: null, current: null, next: null, nextCompanions: [], barNext: null };
+function viewAt(schedule, now, extrasByDay = [], mosqueByDay = []) {
+  const result = {
+    today: null, tomorrow: null, current: null, currentCompanions: [], next: null, nextCompanions: [], barNext: null,
+    nextMosque: null,
+  };
   if (!schedule || now < schedule.days[0].startsAt) return result;
 
   const index = schedule.days.findIndex(day => day.startsAt > now);
   if (index < 1) return result;
   result.today = schedule.days[index - 1];
   result.tomorrow = schedule.days[index];
+  const jafari = schedule.profile?.tradition === 'jafari';
 
   function considerNext(entry) {
     if (!Number.isFinite(entry.at) || entry.at <= now) return;
@@ -31,9 +42,12 @@ function viewAt(schedule, now, extrasByDay = []) {
       if (entry.at > now) {
         considerNext(entry);
       } else {
-        const end = windowEnd(entry.id, day, schedule.days[i + 1]);
+        const end = windowEnd(entry.id, day, schedule.days[i + 1], jafari);
         if (Number.isFinite(end) && now < end && (!result.current || entry.at > result.current.at)) {
           result.current = entry;
+          const companion = jafari && day.entries.find(other => other.id === jafariPairs[entry.id] &&
+            Number.isFinite(other.at));
+          result.currentCompanions = companion ? [companion] : [];
         }
       }
     }
@@ -41,6 +55,14 @@ function viewAt(schedule, now, extrasByDay = []) {
   for (let i = 0; i <= index; i++) {
     for (const entry of extrasByDay[i] || []) {
       if (entry.kind === 'extra') considerNext(entry);
+    }
+    for (const entry of mosqueByDay[i] || []) {
+      const remaining = entry.at - now;
+      if (Number.isFinite(entry.at) && remaining > 0 && remaining <= 90 * 60_000 &&
+          (!result.nextMosque || entry.at < result.nextMosque.entry.at)) {
+        result.nextMosque = { entry, tomorrow: entry.at >= result.tomorrow.startsAt };
+        if (entry.reference) result.nextMosque.reference = entry.reference;
+      }
     }
   }
   if (result.next && (!result.current || result.next.entry.at - now < 30 * 60_000)) {

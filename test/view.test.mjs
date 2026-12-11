@@ -125,6 +125,34 @@ test('keeps Isha active through midnight until the next Fajr', () => {
   assert.equal(viewAt(overnight, fajr.at).current, fajr);
 });
 
+test('uses ordered Ja’fari windows through sunset and Islamic midnight independently of the calculation method', () => {
+  const midnight = at('2026-12-04T22:47+05:00');
+  const jafari = {
+    profile: { method: 'isna', tradition: 'jafari' },
+    days: [
+      { ...schedule.days[0], extras: { midnight: { at: midnight } } },
+      { ...schedule.days[1], entries: [fajr, { id: 'sunrise', at: at('2026-12-05T07:05+05:00') }] },
+      schedule.days[2],
+    ],
+  };
+  const noonWindow = viewAt(jafari, dhuhr.at + 1);
+  assert.equal(noonWindow.current, dhuhr);
+  assert.deepEqual(noonWindow.currentCompanions, [asr]);
+  assert.equal(noonWindow.next.entry, asr);
+  assert.deepEqual(viewAt(jafari, asr.at).currentCompanions, [dhuhr]);
+  assert.equal(viewAt(jafari, sunsetAt).current, null);
+
+  const eveningWindow = viewAt(jafari, maghrib.at + 1);
+  assert.equal(eveningWindow.current, maghrib);
+  assert.deepEqual(eveningWindow.currentCompanions, [isha]);
+  assert.deepEqual(viewAt(jafari, midnight - 1).currentCompanions, [maghrib]);
+  assert.equal(viewAt(jafari, midnight).current, null);
+  assert.equal(viewAt(jafari, midnight).next.entry, fajr);
+  assert.equal(viewAt(jafari, fajr.at).current, fajr);
+  assert.deepEqual(viewAt(jafari, fajr.at).currentCompanions, []);
+  assert.equal(viewAt({ ...jafari, profile: { method: 'jafari', tradition: 'shafii' } }, midnight).current, isha);
+});
+
 test('adds the next prayer to the bar only below 30 minutes during a prayer window', () => {
   const atThreshold = viewAt(schedule, isha.at - 30 * 60_000);
   assert.equal(atThreshold.current, maghrib);
@@ -160,4 +188,25 @@ test('shows a relative pin alongside the daily prayer whose time anchors it', ()
   assert.equal(nearIsha.barNext, isha);
   assert.deepEqual(nearIsha.nextCompanions, [witr]);
   assert.deepEqual(viewAt(schedule, isha.at, [[witr]]).nextCompanions, []);
+});
+
+test('opens the separate mosque countdown at 90 minutes and keeps the daily cycle independent', () => {
+  const jummah = { id: 'jummah', kind: 'mosque', at: at('2026-12-04T12:15+05:00'), time: '12:15' };
+  const mosque = [[jummah, { id: 'jummah', kind: 'mosque', at: null }]];
+  const ninetyMinutes = 90 * 60_000;
+  assert.equal(viewAt(schedule, jummah.at - ninetyMinutes - 1, [], mosque).nextMosque, null);
+  const view = viewAt(schedule, jummah.at - ninetyMinutes, [], mosque);
+  assert.deepEqual(view.nextMosque, { entry: jummah, tomorrow: false });
+  assert.equal(view.next.entry, dhuhr);
+  assert.equal(view.barNext, dhuhr);
+  assert.equal(viewAt(schedule, jummah.at, [], mosque).nextMosque, null);
+});
+
+test('carries the Isha reference only for the untimed Ramadan countdown', () => {
+  const cue = { id: 'tarawih', kind: 'mosque', at: isha.at, reference: 'isha', relative: 'afterIsha' };
+  const view = viewAt(schedule, cue.at - 60 * 60_000, [], [[cue]]);
+  assert.equal(view.nextMosque.entry, cue);
+  assert.equal(view.nextMosque.reference, 'isha');
+  assert.equal(view.next.entry, isha);
+  assert.equal(view.barNext, null);
 });

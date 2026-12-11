@@ -5,11 +5,38 @@ const minute = 60_000;
 const hour = 60 * minute;
 const day = 24 * hour;
 const prayers = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
-const methods = { muftiyat: 'ISNA', isna: 'ISNA', mwl: 'MWL', karachi: 'Karachi' };
+const methods = { muftiyat: 'ISNA', isna: 'ISNA', mwl: 'MWL', karachi: 'Karachi', jafari: 'Jafari' };
+const traditions = ['common', 'hanafi', 'maliki', 'shafii', 'hanbali', 'jafari'];
 const muftiyatRamadan = {
-  2026: ['2026-02-19', '2026-03-20'],
-  2027: ['2027-02-08', '2027-03-09'],
+  2026: ['2026-02-19', '2026-03-20',
+    'https://www.muftyat.kz/kk/news/qmdb/2026-02-11/47784-biyilyi-ramazan-ajyi-19-apanda-bastaladyi/'],
+  2027: ['2027-02-08', '2027-03-09',
+    'https://www.muftyat.kz/kk/holiday/dini-kunder-kestesi/2026-10-16/48888-2027-zhyildyi-dni-knder-kestes-bektld/'],
 };
+
+function isCivilDate(value) {
+  if (value === '') return true;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const instant = Date.parse(value);
+  return Number.isFinite(instant) && new Date(instant).toISOString().slice(0, 10) === value;
+}
+
+function isWallTime(value) {
+  return value === '' || (typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value));
+}
+
+function mosqueOffset(value) {
+  if (typeof value !== 'string' || !/^\+(?:0|[1-9]\d{0,2})$/.test(value)) return null;
+  const minutes = Number(value.slice(1));
+  return minutes <= 180 ? minutes : null;
+}
+
+function isMosqueTime(value, allowZero) {
+  if (isWallTime(value)) return true;
+  const offset = mosqueOffset(value);
+  return offset !== null && (allowZero || offset > 0);
+}
+
 function profileFrom(json) {
   const input = JSON.parse(json);
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -17,17 +44,32 @@ function profileFrom(json) {
   }
 
   const { name, latitude, longitude, timeZone, method = 'mwl',
-    asr = method === 'muftiyat' ? 'hanafi' : 'standard' } = input;
+    asr = method === 'muftiyat' ? 'hanafi' : 'standard',
+    tradition = method === 'jafari' ? 'jafari' : asr === 'hanafi' ? 'hanafi' : 'common',
+    ramadanStart = '', ramadanEid = '', mosqueJummah = '', mosqueTarawih = '' } = input;
   if (typeof name !== 'string' || !name.trim() || name.length > 64 ||
       !Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
       !Number.isFinite(longitude) || Math.abs(longitude) > 180 ||
       typeof timeZone !== 'string' || timeZone.length > 64 ||
       typeof method !== 'string' || !Object.hasOwn(methods, method) || !['hanafi', 'standard'].includes(asr) ||
-      (method === 'muftiyat' && asr !== 'hanafi')) {
+      (method === 'muftiyat' && asr !== 'hanafi') || (method === 'jafari' && asr !== 'standard') ||
+      !traditions.includes(tradition)) {
     throw new Error('Invalid prayer profile. Check name, coordinates, time zone, method, and Asr convention.');
   }
-
-  return { name: name.trim(), latitude, longitude, timeZone, method, asr };
+  if (!isCivilDate(ramadanStart) || !isCivilDate(ramadanEid)) {
+    throw new Error('Use YYYY-MM-DD for Ramadan dates.');
+  }
+  if (ramadanStart && ramadanEid) {
+    const length = (Date.parse(ramadanEid) - Date.parse(ramadanStart)) / day;
+    if (length !== 29 && length !== 30) throw new Error('Eid must follow the first fast by 29 or 30 days.');
+  }
+  if (!isMosqueTime(mosqueJummah, true) || !isMosqueTime(mosqueTarawih, false)) {
+    throw new Error('Use HH:mm or +minutes for mosque times.');
+  }
+  return {
+    name: name.trim(), latitude, longitude, timeZone, method, asr, tradition,
+    ramadanStart, ramadanEid, mosqueJummah, mosqueTarawih,
+  };
 }
 
 function dateKey(formatter, instant) {
@@ -46,6 +88,65 @@ function startOfDate(formatter, key, utcMidnight) {
   return low;
 }
 
+function localInstant(date, time, dateFormat, timeFormat) {
+  if (!time) return null;
+  const wallMinute = Date.parse(date + 'T' + time + ':00Z');
+  const localMinute = at => Date.parse(dateKey(dateFormat, at) + 'T' + timeFormat.format(at) + ':00Z');
+  // Check both sides of an offset change. Pick the first occurrence on a clock fold,
+  // and leave a nonexistent clock time unset.
+  const candidates = [wallMinute - day, wallMinute, wallMinute + day]
+    .map(sample => wallMinute - (localMinute(sample) - sample))
+    .filter(at => localMinute(at) === wallMinute);
+  return candidates.length ? Math.min(...candidates) : null;
+}
+
+function ramadanNight(date, firstFast, eid, estimated) {
+  const instant = Date.parse(date);
+  const anchor = Date.parse(firstFast || eid);
+  // One confirmed boundary only replaces the estimate for its own Ramadan.
+  if (!Number.isFinite(anchor) || Math.abs(instant - anchor) > 45 * day) {
+    return estimated(instant);
+  }
+
+  const monthLengths = [29 * day, 30 * day];
+  const start = firstFast ? Date.parse(firstFast)
+    : monthLengths.map(length => anchor - length).find(candidate =>
+      estimated(candidate) && !estimated(candidate - day)) ?? anchor - 30 * day;
+  const end = eid ? Date.parse(eid)
+    : monthLengths.map(length => anchor + length).find(candidate =>
+      !estimated(candidate) && estimated(candidate - day)) ?? anchor + 30 * day;
+  return start <= instant && instant < end;
+}
+
+// Use the same civil-date predicate for Settings and the night timetable.
+function currentOrNextRamadan(utcToday, includes) {
+  const limit = utcToday + 400 * day;
+  let start = utcToday;
+  while (start <= limit && !includes(start)) start += day;
+  if (start > limit) return null;
+  while (start > utcToday - 31 * day && includes(start - day)) start -= day;
+  let end = start + day;
+  while (end <= start + 32 * day && includes(end)) end += day;
+  const iso = instant => new Date(instant).toISOString().slice(0, 10);
+  return { firstFast: iso(start), eid: iso(end) };
+}
+
+function ramadanObservance(utcToday, profile, estimate, useMuftiyatCalendar) {
+  const range = currentOrNextRamadan(utcToday, estimate);
+  if (!range) return null;
+  const published = useMuftiyatCalendar ? muftiyatRamadan[range.firstFast.slice(0, 4)] : null;
+  const sourceUrl = published?.[0] === range.firstFast && published?.[1] === range.eid ? published[2] : '';
+  const automatic = { ...range, source: sourceUrl ? 'muftiyat' : 'estimate', sourceUrl };
+
+  const { ramadanStart, ramadanEid } = profile;
+  if (!ramadanStart && !ramadanEid) return { automatic, observed: null };
+  const observed = currentOrNextRamadan(utcToday, instant =>
+    ramadanNight(new Date(instant).toISOString().slice(0, 10), ramadanStart, ramadanEid, estimate));
+  const manualBoundaries = Number(!!ramadanStart && observed?.firstFast === ramadanStart) +
+    Number(!!ramadanEid && observed?.eid === ramadanEid);
+  return { automatic, observed: manualBoundaries ? { ...observed, manualBoundaries } : null };
+}
+
 function createSchedule(profile, now) {
   const dateFormat = new Intl.DateTimeFormat('en-CA', {
     timeZone: profile.timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -54,13 +155,29 @@ function createSchedule(profile, now) {
     timeZone: profile.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
   const hijriMonth = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-    timeZone: profile.timeZone, month: 'numeric',
+    timeZone: 'UTC', month: 'numeric',
   });
+  const estimateRamadan = instant => hijriMonth.format(instant) === '9';
   const hijriDateFormat = new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura', {
     timeZone: profile.timeZone, day: 'numeric', month: 'long', year: 'numeric', era: 'short',
   });
   const mark = at => Number.isFinite(at) ? { at, time: timeFormat.format(at) } : null;
+  const mosqueTime = (date, time) => localInstant(date, time, dateFormat, timeFormat);
+  // Apply only a user-provided mosque rule, never a default offset.
+  const announcedOffset = (offset, start, end) => {
+    if (offset === null || !Number.isFinite(start) || !Number.isFinite(end)) return null;
+    const at = start + offset * minute;
+    return at < end ? at : null;
+  };
+  const jummahOffset = mosqueOffset(profile.mosqueJummah);
+  const tarawihOffset = mosqueOffset(profile.mosqueTarawih);
   const muftiyat = profile.method === 'muftiyat';
+  const estimateSunniRamadan = instant => {
+    const date = new Date(instant).toISOString().slice(0, 10);
+    const published = muftiyat ? muftiyatRamadan[date.slice(0, 4)] : null;
+    return published ? published[0] <= date && date < published[1] : estimateRamadan(instant);
+  };
+  const timingNotes = profile.tradition === 'jafari' ? { asr: 'jafariAfterDhuhr', isha: 'jafariAfterMaghrib' } : {};
   const adjustment = muftiyat ? (profile.latitude < 48 ? 3 : 5) : 0;
   const source = readFileSync(new URL('./vendor/PrayTimes.js', import.meta.url), 'utf8');
   const calculate = runInNewContext(source + '\nprayTimes');
@@ -83,7 +200,7 @@ function createSchedule(profile, now) {
     const instant = value => Number.isFinite(value) ? solarMidnight + Math.round(value * 60) * minute : null;
     const entries = prayers.map(id => {
       const at = instant(values[id]);
-      return { id, at, time: at === null ? null : timeFormat.format(at) };
+      return { id, at, time: at === null ? null : timeFormat.format(at), timingNote: timingNotes[id] };
     });
 
     const sunriseAt = instant(values.sunrise + adjustment / 60);
@@ -100,9 +217,12 @@ function createSchedule(profile, now) {
     const noonStart = noonAt === null ? null : noonAt - minute;
     const noonEnd = noonAt === null ? null : noonAt + Math.max(1, adjustment) * minute;
     const duhaEnd = noonAt === null ? null : muftiyat ? instant(values.dhuhr) - 45 * minute : noonStart;
+    const friday = new Date(utcMidnight).getUTCDay() === 5;
     const extras = {
       muftiyat,
-      friday: new Date(utcMidnight).getUTCDay() === 5,
+      friday,
+      jummah: !friday ? null : mark(jummahOffset === null ? mosqueTime(date, profile.mosqueJummah)
+        : announcedOffset(jummahOffset, instant(values.dhuhr), instant(values.asr))),
       sunrise: mark(sunriseAt),
       sunriseClear: mark(noonAt !== null && sunriseClearAt < noonAt ? sunriseClearAt : null),
       noonStart: mark(noonStart),
@@ -126,12 +246,27 @@ function createSchedule(profile, now) {
       today.extras.midnight = mark(today.sunsetAt + Math.round(night / (2 * minute)) * minute);
       today.extras.lastThird = mark(today.sunsetAt + Math.round(2 * night / (3 * minute)) * minute);
     }
-    const published = muftiyat ? muftiyatRamadan[tomorrow.date.slice(0, 4)] : null;
-    today.extras.ramadan = published ? published[0] <= tomorrow.date && tomorrow.date < published[1]
-      : hijriMonth.format(tomorrow.startsAt + 12 * hour) === '9';
+    // The lunar date that follows this evening is the civil date of the next fast.
+    today.extras.ramadan = {
+      sunni: ramadanNight(tomorrow.date, profile.ramadanStart, profile.ramadanEid, estimateSunniRamadan),
+      jafari: ramadanNight(tomorrow.date, profile.ramadanStart, profile.ramadanEid, estimateRamadan),
+    };
+    if (today.extras.ramadan.sunni && profile.tradition !== 'jafari' && profile.mosqueTarawih) {
+      const isha = today.entries.find(entry => entry.id === 'isha')?.at;
+      today.extras.tarawih = Number.isFinite(isha) && Number.isFinite(nextFajr) ? mark(
+        tarawihOffset === null
+          ? [today.date, tomorrow.date].map(date => mosqueTime(date, profile.mosqueTarawih))
+              .find(at => Number.isFinite(at) && at > isha && at < nextFajr)
+          : announcedOffset(tarawihOffset, isha, nextFajr),
+      ) : null;
+    }
   }
 
-  return { profile, days };
+  const useMuftiyatCalendar = muftiyat && profile.tradition !== 'jafari';
+  const observanceEstimate = profile.tradition === 'jafari' ? estimateRamadan : estimateSunniRamadan;
+  return { profile, days, localObservance: {
+    ramadan: ramadanObservance(utcToday, profile, observanceEstimate, useMuftiyatCalendar),
+  } };
 }
 
 try {

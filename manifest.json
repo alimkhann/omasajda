@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.alimkhann.omasajda",
   "name": "OmaSajda",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "OmaSajda contributors",
   "description": "Offline Islamic prayer times (salah), prayer countdowns, and a Hijri calendar for the Omarchy bar.",
   "kinds": [
